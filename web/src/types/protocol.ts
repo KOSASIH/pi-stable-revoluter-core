@@ -1,0 +1,94 @@
+export type Locale = 'en' | 'id';
+export type DisplayCurrency = 'USD' | 'IDR';
+export type ModuleId =
+  | 'overview'
+  | 'simulator'
+  | 'reserves'
+  | 'contracts'
+  | 'governance';
+
+export type ProposalStatus = 'Pending' | 'Active' | 'Executed' | 'Canceled';
+
+export interface ReserveAsset {
+  id: string;
+  symbol: string;
+  name: string;
+  category: 'cash' | 'treasury' | 'crypto' | 'commodity';
+  /** Total asset valuation in USD micro-units (10^6) as decimal integer string for JSON safety */
+  valueUsdMicro: string;
+  /** Target basket weight in basis points (10000 = 100.00%) */
+  targetWeightBps: number;
+  /** Max allowed concentration in basis points (10000 = 100.00%) */
+  concentrationLimitBps: number;
+  /** Last attestation timestamp ISO string */
+  lastAttestedAt: string;
+  /** Verification source descriptor */
+  sourceLabel: string;
+}
+
+export interface GovernanceProposal {
+  id: number;
+  title: string;
+  description: string;
+  proposer: string;
+  /** Votes cast in micro-Pi units (10^6) as decimal integer string */
+  votesForMicro: string;
+  /** Votes cast against in micro-Pi units (10^6) as decimal integer string */
+  votesAgainstMicro: string;
+  /** Voting deadline epoch ms */
+  votingEndsAt: number;
+  /** Timelock execution unlock epoch ms (after voting ends) */
+  timelockEndsAt: number;
+  status: ProposalStatus;
+  hasVoted: boolean;
+  userSupport: boolean | null;
+  createdAt: number;
+}
+
+export interface PegHistoryPoint {
+  id: string;
+  label: string;
+  marketPriceUsdMicro: string;
+  supplyPiMicro: string;
+  reserveUsdMicro: string;
+  action: 'initial' | 'mint' | 'burn' | 'hold' | 'reserve_rebalance';
+}
+
+export interface SettingsState {
+  locale: Locale;
+  currency: DisplayCurrency;
+  /** Integer IDR per 1 USD (default 16000) */
+  usdToIdrRate: string;
+  /** Governance quorum threshold in basis points (e.g. 2000 = 20.00%) */
+  quorumBps: number;
+  /** Deadband threshold in basis points before mint/burn triggers (e.g. 50 = 0.50%) */
+  deadbandBps: number;
+  /** Adjustment dampening factor in basis points (e.g. 5000 = 50.00% of implied gap) */
+  adjustmentFactorBps: number;
+}
+
+export interface ProtocolState {
+  schemaVersion: number;
+  updatedAt: string;
+  /** Circulating PiStable supply in micro-Pi (10^6) */
+  circulatingSupplyPiMicro: string;
+  /** Simulated oracle market price in USD micro-units (10^6) */
+  marketPriceUsdMicro: string;
+  /** Last simulated adjustment delta in micro-Pi (signed string) */
+  lastAdjustmentPiMicro: string;
+  /** Reserve asset basket */
+  reserves: ReserveAsset[];
+  /** Historical peg snapshots for charts */
+  pegHistory: PegHistoryPoint[];
+  /** Local governance sandbox queue */
+  proposals: GovernanceProposal[];
+  /** User-configurable locale, currency, and risk parameters */
+  settings: SettingsState;
+}
+
+export interface LiveRpcConfig {
+  rpcUrl: string;
+  chainId: string;
+  contractAddress: string;
+  simulationModeEnv: boolean;
+}

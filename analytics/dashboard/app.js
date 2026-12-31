@@ -1,9 +1,19 @@
 // analytics/dashboard/app.js
 /* global ethers */
 
-const provider = new ethers.providers.JsonRpcProvider('http://localhost:8545'); // Change to your network
+let provider = null;
 const stableCoinAddress = '0xYourStableCoinAddress'; // Replace with your deployed contract address
 const chainlinkOracleAddress = '0xYourChainlinkOracleAddress'; // Replace with your deployed contract address
+
+function getProvider() {
+  if (typeof ethers === 'undefined' || !ethers.providers) {
+    return null;
+  }
+  if (!provider) {
+    provider = new ethers.providers.JsonRpcProvider('http://localhost:8545');
+  }
+  return provider;
+}
 
 function isValidAddress(address) {
   return typeof ethers !== 'undefined' && ethers.utils.isAddress(address);
@@ -11,6 +21,11 @@ function isValidAddress(address) {
 
 async function fetchTokenBalance() {
   const balanceDiv = document.getElementById('tokenBalance');
+  const rpcProvider = getProvider();
+  if (!rpcProvider) {
+    balanceDiv.innerText = 'Token Balance: ethers library failed to load';
+    return;
+  }
   if (!isValidAddress(stableCoinAddress)) {
     balanceDiv.innerText =
       'Token Balance: Unavailable (set a deployed StableCoin address in app.js)';
@@ -18,7 +33,7 @@ async function fetchTokenBalance() {
   }
 
   try {
-    const signer = provider.getSigner();
+    const signer = rpcProvider.getSigner();
     const stableCoin = new ethers.Contract(
       stableCoinAddress,
       ['function balanceOf(address owner) view returns (uint256)'],
@@ -40,6 +55,11 @@ async function fetchTokenBalance() {
 
 async function fetchLatestPrice() {
   const priceDiv = document.getElementById('latestPrice');
+  const rpcProvider = getProvider();
+  if (!rpcProvider) {
+    priceDiv.innerText = 'Latest Price: ethers library failed to load';
+    return;
+  }
   if (!isValidAddress(chainlinkOracleAddress)) {
     priceDiv.innerText =
       'Latest Price: Unavailable (set a deployed ChainlinkOracle address in app.js)';
@@ -50,7 +70,7 @@ async function fetchLatestPrice() {
     const chainlinkOracle = new ethers.Contract(
       chainlinkOracleAddress,
       ['function getLatestPrice() view returns (int256)'],
-      provider,
+      rpcProvider,
     );
 
     const latestPrice = await chainlinkOracle.getLatestPrice();
