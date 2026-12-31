@@ -3,6 +3,7 @@ import type { LedgerEntry } from '../lib/ledgerChain';
 import type { PolicyRuleset } from '../lib/policyEngine';
 import type { DualValueScenario } from '../lib/dualValue';
 import type { EpochSealBundleV9 } from '../lib/epochSeal';
+import type { ClearingState } from '../lib/clearingEngine';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
@@ -21,6 +22,7 @@ export type ModuleId =
   | 'benchmarks'
   | 'chaos'
   | 'epochs'
+  | 'clearing'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -166,6 +168,8 @@ export interface ProtocolState {
   chaosHistory: ChaosHistoryEntry[];
   /** V9.0 Chained Multi-Epoch Cryptographic Audit Seals */
   epochSeals: EpochSealBundleV9[];
+  /** V10.0 Simulated Multilateral Netting & Atomic DvP Clearing State */
+  clearing: ClearingState;
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

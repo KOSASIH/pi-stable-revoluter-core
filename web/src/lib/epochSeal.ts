@@ -1,5 +1,10 @@
 import { runBenchmarkSuite } from './benchmarkEngine';
 import { runChaosFaultLab } from './chaosEngine';
+import {
+  createDefaultClearingInstructions,
+  executeAtomicDvpBatch,
+  exportClearingBundleV10,
+} from './clearingEngine';
 import { computeDualValueMetrics, exportDualValueBundleV8 } from './dualValue';
 import { exportLedgerBundleV4, type LedgerEntry } from './ledgerChain';
 import { buildReserveMerkleTree } from './merkleProof';
@@ -23,7 +28,8 @@ export type EpochLayerKey =
   | 'v6_policy_report'
   | 'v7_benchmark_report'
   | 'v8_dual_value_report'
-  | 'v9_chaos_drill';
+  | 'v9_chaos_drill'
+  | 'v10_clearing_bundle';
 
 export interface EpochSealLayer {
   layer: EpochLayerKey;
@@ -104,6 +110,7 @@ export async function buildEpochSealFromDigests(input: {
     'v7_benchmark_report',
     'v8_dual_value_report',
     'v9_chaos_drill',
+    'v10_clearing_bundle',
   ];
 
   const layers: EpochSealLayer[] = [];
@@ -254,6 +261,21 @@ export async function generateLiveEpochSealV9(input: {
     seed: input.chaosSeed,
   });
 
+  // 10.0 Clearing & Atomic DvP supervisory evidence digest
+  const clearingDvp = executeAtomicDvpBatch({
+    balances: state.clearing.balances,
+    instructions: createDefaultClearingInstructions(),
+    usdToIdrRate: fxRate,
+  });
+  const clearingBundle = await exportClearingBundleV10({
+    batchId: `CLR-BATCH-${String(state.clearing.nextBatchSeq).padStart(4, '0')}`,
+    dvp: clearingDvp,
+    currency: state.settings.currency,
+    usdToIdrRate: fxRate,
+    latestEpochSealHash: input.prevEpochSealHash,
+    generatedAt: fixedTs,
+  });
+
   return buildEpochSealFromDigests({
     epochIndex: input.epochIndex,
     prevEpochSealHash: input.prevEpochSealHash,
@@ -291,6 +313,10 @@ export async function generateLiveEpochSealV9(input: {
       v9_chaos_drill: {
         schemaFormat: 'pistable-chaos-report/9.0',
         digest: chaosReport.reportDigest,
+      },
+      v10_clearing_bundle: {
+        schemaFormat: 'pistable-clearing-bundle/10.0',
+        digest: clearingBundle.bundleDigest,
       },
     },
   });

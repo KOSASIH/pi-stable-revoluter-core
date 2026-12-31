@@ -103,7 +103,7 @@ export function EpochAuditSeal({
     if (allowed) {
       setNotice({
         ok: true,
-        message: `Epoch #${currentSeal.epochIndex} sealed and chained under pistable_web_v9.`,
+        message: `Epoch #${currentSeal.epochIndex} sealed and chained under pistable_web_v10.`,
       });
     } else {
       setNotice({
@@ -264,13 +264,13 @@ export function EpochAuditSeal({
         </div>
         <div className="rounded-lg border border-line bg-surface p-5">
           <p className="text-xs font-medium text-ink-subtle">
-            Master Merkle Root (8 Layers)
+            Master Merkle Root (9 Layers)
           </p>
           <p className="mt-2 font-mono text-sm font-semibold text-ink truncate">
             {currentSeal ? `${currentSeal.masterMerkleRoot.slice(0, 22)}…` : '—'}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            Seals V2.0–V9.0 bundle digests
+            Seals V2.0–V10.0 bundle digests
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-5">

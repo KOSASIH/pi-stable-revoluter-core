@@ -18,6 +18,11 @@ import {
 } from '../lib/dualValue';
 import { runBenchmarkSuite } from '../lib/benchmarkEngine';
 import { runChaosFaultLab } from '../lib/chaosEngine';
+import {
+  createDefaultClearingInstructions,
+  executeAtomicDvpBatch,
+  exportClearingBundleV10,
+} from '../lib/clearingEngine';
 import { buildEpochSealFromDigests, GENESIS_EPOCH_PREV_HASH } from '../lib/epochSeal';
 import {
   DEFAULT_USD_TO_IDR_RATE,
@@ -75,9 +80,31 @@ export function SchemaValidatorConsole({
           v7_benchmark_report: { schemaFormat: 'pistable-benchmark-report/7.0', digest: h },
           v8_dual_value_report: { schemaFormat: 'pistable-dual-value/8.0', digest: h },
           v9_chaos_drill: { schemaFormat: 'pistable-chaos-report/9.0', digest: h },
+          v10_clearing_bundle: { schemaFormat: 'pistable-clearing-bundle/10.0', digest: h },
         },
       });
       setJsonText(JSON.stringify(seal, null, 2));
+      return;
+    }
+    if (selectedFormat === 'pistable-clearing-bundle/10.0') {
+      const fxRate = toBigIntSafe(
+        state.settings.usdToIdrRate,
+        DEFAULT_USD_TO_IDR_RATE,
+      );
+      const dvp = executeAtomicDvpBatch({
+        balances: state.clearing.balances,
+        instructions: createDefaultClearingInstructions(),
+        usdToIdrRate: fxRate,
+      });
+      const bundle = await exportClearingBundleV10({
+        batchId: `CLR-SAMPLE-0001`,
+        dvp,
+        currency: state.settings.currency,
+        usdToIdrRate: fxRate,
+        latestEpochSealHash:
+          state.epochSeals[state.epochSeals.length - 1]?.sealHash ?? 'genesis',
+      });
+      setJsonText(JSON.stringify(bundle, null, 2));
       return;
     }
     const metrics = computeDualValueMetrics({
@@ -195,7 +222,7 @@ export function SchemaValidatorConsole({
               htmlFor="schema-format-select"
               className="text-xs font-medium text-ink-muted"
             >
-              JSON Schema Format (Draft 2020-12 · 2.0–9.0)
+              JSON Schema Format (Draft 2020-12 · 2.0–10.0)
             </label>
             <select
               id="schema-format-select"

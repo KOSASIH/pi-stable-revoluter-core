@@ -8,7 +8,8 @@ export type SchemaFormatId =
   | 'pistable-benchmark-report/7.0'
   | 'pistable-dual-value/8.0'
   | 'pistable-chaos-report/9.0'
-  | 'pistable-epoch-seal/9.0';
+  | 'pistable-epoch-seal/9.0'
+  | 'pistable-clearing-bundle/10.0';
 
 export interface JsonSchemaNode {
   $schema?: string;
@@ -338,6 +339,7 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
                 'v7_benchmark_report',
                 'v8_dual_value_report',
                 'v9_chaos_drill',
+                'v10_clearing_bundle',
               ],
             },
             schemaFormat: { type: 'string', minLength: 1 },
@@ -346,6 +348,93 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
           },
         },
       },
+    },
+  },
+  'pistable-clearing-bundle/10.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-clearing-bundle/10.0',
+    title: 'PiStable V10.0 Supervisory Clearing & Atomic DvP Evidence Pack',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'settlementEnv',
+      'pegUsdMicro',
+      'usdToIdrRate',
+      'batchId',
+      'jurisdictionTags',
+      'latestEpochSealHash',
+      'dvpStatus',
+      'dvpReason',
+      'nettingSummary',
+      'iso20022Messages',
+      'generatedAt',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-clearing-bundle/10.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      usdToIdrRate: { type: 'string', pattern: '^\\d+$' },
+      batchId: { type: 'string', minLength: 1 },
+      jurisdictionTags: {
+        type: 'array',
+        items: { type: 'string', minLength: 1 },
+      },
+      latestEpochSealHash: { type: 'string', minLength: 7 },
+      dvpStatus: { type: 'string', enum: ['SETTLED', 'ROLLED_BACK'] },
+      dvpReason: { type: 'string', minLength: 1 },
+      nettingSummary: {
+        type: 'object',
+        required: [
+          'grossInstructionCount',
+          'grossVolumeSpiMicro',
+          'grossVolumeUsdMicro',
+          'netLiquidityRequiredUsdMicro',
+          'liquiditySavingsBps',
+          'netSumSpiMicro',
+          'netSumUsdMicro',
+          'zeroSumVerified',
+          'positions',
+        ],
+        properties: {
+          grossInstructionCount: { type: 'integer', minimum: 0 },
+          grossVolumeSpiMicro: { type: 'string', pattern: '^\\d+$' },
+          grossVolumeUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          netLiquidityRequiredUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          liquiditySavingsBps: { type: 'string', pattern: '^\\d+$' },
+          netSumSpiMicro: { type: 'string', const: '0' },
+          netSumUsdMicro: { type: 'string', const: '0' },
+          zeroSumVerified: { type: 'boolean', const: true },
+          positions: { type: 'array', items: { type: 'object' } },
+        },
+      },
+      iso20022Messages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: [
+            'msgType',
+            'msgId',
+            'settlementEnv',
+            'currency',
+            'messageHash',
+          ],
+          properties: {
+            msgType: {
+              type: 'string',
+              enum: ['pacs.008', 'pacs.009', 'camt.053'],
+            },
+            msgId: { type: 'string', minLength: 1 },
+            settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+            currency: { type: 'string', enum: ['USD', 'IDR'] },
+            messageHash: { type: 'string', minLength: 8 },
+          },
+        },
+      },
+      generatedAt: { type: 'string', minLength: 10 },
+      bundleDigest: { type: 'string', minLength: 8 },
     },
   },
 };

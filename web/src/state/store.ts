@@ -20,6 +20,7 @@ import {
   STORAGE_KEY_BACKUP_V6,
   STORAGE_KEY_BACKUP_V7,
   STORAGE_KEY_BACKUP_V8,
+  STORAGE_KEY_BACKUP_V9,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -28,6 +29,7 @@ import {
   STORAGE_KEY_V6,
   STORAGE_KEY_V7,
   STORAGE_KEY_V8,
+  STORAGE_KEY_V9,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
@@ -41,6 +43,10 @@ import {
   type DualValueScenario,
 } from '../lib/dualValue';
 import type { EpochSealBundleV9 } from '../lib/epochSeal';
+import {
+  createInitialClearingState,
+  type ClearingState,
+} from '../lib/clearingEngine';
 
 export type LegacySchemaVersion =
   | '1.0'
@@ -50,7 +56,8 @@ export type LegacySchemaVersion =
   | '5.0'
   | '6.0'
   | '7.0'
-  | '8.0';
+  | '8.0'
+  | '9.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -221,6 +228,16 @@ function isEpochSealBundleV9(value: unknown): value is EpochSealBundleV9 {
   );
 }
 
+function isClearingState(value: unknown): value is ClearingState {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  return (
+    Boolean(c.balances && typeof c.balances === 'object') &&
+    Array.isArray(c.batches) &&
+    typeof c.nextBatchSeq === 'number'
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -279,7 +296,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/6.0' ||
       envelope.format === 'pistable-report/7.0' ||
       envelope.format === 'pistable-report/8.0' ||
-      envelope.format === 'pistable-report/9.0') &&
+      envelope.format === 'pistable-report/9.0' ||
+      envelope.format === 'pistable-report/10.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -299,17 +317,18 @@ function detectLegacyVersion(
   if (schemaVersion === 6 || schemaVersion === '6.0') return '6.0';
   if (schemaVersion === 7 || schemaVersion === '7.0') return '7.0';
   if (schemaVersion === 8 || schemaVersion === '8.0') return '8.0';
+  if (schemaVersion === 9 || schemaVersion === '9.0') return '9.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0..V8.0 -> V9.0 (schemaVersion: "9.0").
+ * V1.0..V9.0 -> V10.0 (schemaVersion: "10.0").
  * Preserves every prior setting, reserve, proposal, stress history, bridge lane,
  * PoR snapshot, ledger entry, readiness report, policy ruleset, benchmark history,
- * and dual-value scenario.
+ * dual-value scenario, chaos drill trace, and epoch audit seal.
  */
-export function migrateLegacyToV9(raw: unknown): {
+export function migrateLegacyToV10(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -422,6 +441,9 @@ export function migrateLegacyToV9(raw: unknown): {
         candidate.epochSeals.every(isEpochSealBundleV9)
           ? candidate.epochSeals
           : [],
+      clearing: isClearingState(candidate.clearing)
+        ? candidate.clearing
+        : createInitialClearingState(),
       settings: migratedSettings,
     },
   };
@@ -440,7 +462,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV9(raw);
+    const migrated = migrateLegacyToV10(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -523,6 +545,9 @@ export function validateProtocolState(raw: unknown): {
   ) {
     return { valid: false, state: null, error: 'Invalid epochSeals array.' };
   }
+  if (!isClearingState(candidate.clearing)) {
+    return { valid: false, state: null, error: 'Invalid clearing state.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -559,28 +584,29 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV9 = target.getItem(STORAGE_KEY);
-    if (rawV9) {
-      const parsedV9: unknown = JSON.parse(rawV9);
-      const check = validateProtocolState(parsedV9);
+    const rawV10 = target.getItem(STORAGE_KEY);
+    if (rawV10) {
+      const parsedV10: unknown = JSON.parse(rawV10);
+      const check = validateProtocolState(parsedV10);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V8),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V9),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V9.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V10.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V8),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V9),
       };
     }
 
-    // Chained migration priority: v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v9 -> v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V9,
       STORAGE_KEY_V8,
       STORAGE_KEY_V7,
       STORAGE_KEY_V6,
@@ -594,9 +620,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV9(parsedLegacy);
+      const migrated = migrateLegacyToV10(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V8, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V9, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -616,7 +642,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V9.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V10.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -645,6 +671,7 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V9);
       target.removeItem(STORAGE_KEY_V8);
       target.removeItem(STORAGE_KEY_V7);
       target.removeItem(STORAGE_KEY_V6);
@@ -653,6 +680,7 @@ export function resetPersistedState(
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V9);
       target.removeItem(STORAGE_KEY_BACKUP_V8);
       target.removeItem(STORAGE_KEY_BACKUP_V7);
       target.removeItem(STORAGE_KEY_BACKUP_V6);

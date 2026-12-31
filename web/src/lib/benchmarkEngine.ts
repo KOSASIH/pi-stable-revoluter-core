@@ -1,5 +1,11 @@
 import { computeDualValueMetrics, exportDualValueBundleV8 } from './dualValue';
 import { runChaosFaultLab } from './chaosEngine';
+import {
+  computeMultilateralNetting,
+  createDefaultClearingInstructions,
+  executeAtomicDvpBatch,
+  exportClearingBundleV10,
+} from './clearingEngine';
 import { verifyLedgerChain, type LedgerEntry } from './ledgerChain';
 import {
   MICRO_SCALE,
@@ -192,6 +198,57 @@ export async function runBenchmarkSuite(input: {
     benchmarks.push({
       id: 'chaos_fault_lab_suite',
       label: 'Chaos Fault Lab 5-Scenario Drill (V9.0)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 7. Multilateral Netting Zero-Sum Engine (V10.0)
+  {
+    const instructions = createDefaultClearingInstructions();
+    const iterations = 2_000;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      computeMultilateralNetting(instructions, fxRate);
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'multilateral_netting_bigint',
+      label: 'Multilateral Netting Zero-Sum Math (V10.0)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 8. pistable-clearing-bundle/10.0 Schema Validation (V10.0)
+  {
+    const dvp = executeAtomicDvpBatch({
+      balances: state.clearing.balances,
+      instructions: createDefaultClearingInstructions(),
+      usdToIdrRate: fxRate,
+    });
+    const sampleClearing = await exportClearingBundleV10({
+      batchId: 'CLR-BENCH-0001',
+      dvp,
+      currency: state.settings.currency,
+      usdToIdrRate: fxRate,
+      latestEpochSealHash: 'genesis',
+      generatedAt: runAt,
+    });
+    const iterations = 1_000;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      validateBundleAgainstSchema(
+        sampleClearing,
+        'pistable-clearing-bundle/10.0',
+      );
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'clearing_bundle_schema_validate',
+      label: 'Schema Validation: pistable-clearing-bundle/10.0',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),

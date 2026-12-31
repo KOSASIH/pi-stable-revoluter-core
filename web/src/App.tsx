@@ -14,6 +14,7 @@ import {
   Gauge,
   Zap,
   KeyRound,
+  Building2,
   ClipboardCheck,
   FileCheck2,
   Radio,
@@ -47,12 +48,14 @@ import { SchemaValidatorConsole } from './modules/SchemaValidatorConsole';
 import { BenchmarkSuite } from './modules/BenchmarkSuite';
 import { ChaosFaultLab } from './modules/ChaosFaultLab';
 import { EpochAuditSeal } from './modules/EpochAuditSeal';
+import { InstitutionalClearingHub } from './modules/InstitutionalClearingHub';
 import { ReadinessGate } from './modules/ReadinessGate';
 import { ReleaseBundleVerifier } from './modules/ReleaseBundleVerifier';
 import { AI_DIRECT_SIGNING } from './lib/readinessGate';
 import type { PolicyRuleset } from './lib/policyEngine';
 import type { DualValueScenario } from './lib/dualValue';
 import type { EpochSealBundleV9 } from './lib/epochSeal';
+import type { ClearingState } from './lib/clearingEngine';
 import type { BridgeState } from './lib/bridgeSim';
 import {
   appendBalancedLedgerEntry,
@@ -225,6 +228,7 @@ export function App() {
     { id: 'benchmarks', label: t(locale, 'navBenchmarks'), icon: Gauge },
     { id: 'chaos', label: t(locale, 'navChaos'), icon: Zap },
     { id: 'epochs', label: t(locale, 'navEpochs'), icon: KeyRound },
+    { id: 'clearing', label: t(locale, 'navClearing'), icon: Building2 },
     { id: 'readiness', label: t(locale, 'navReadiness'), icon: ClipboardCheck },
     { id: 'release', label: t(locale, 'navRelease'), icon: FileCheck2 },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
@@ -768,6 +772,32 @@ export function App() {
     );
   };
 
+  const handleCommitClearingBatch = (params: {
+    nextClearing: ClearingState;
+    journalLines: LedgerLine[];
+    batchId: string;
+  }): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'clearing_commit',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          clearing: params.nextClearing,
+        }));
+        if (params.journalLines.length > 0) {
+          appendLedgerAsync({
+            type: 'reserve_rebalance',
+            memo: `Simulated DvP clearing batch ${params.batchId} (SIM-NON-LIVE)`,
+            lines: params.journalLines,
+          });
+        }
+      },
+      recordBlockedEvent,
+    );
+  };
+
   const handleConfirmReset = () => {
     const allowed = runGuardedMutation(
       auditorReadOnly,
@@ -789,7 +819,7 @@ export function App() {
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v8.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v9.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -1048,10 +1078,10 @@ export function App() {
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV9Title')}
+                  {t(locale, 'migratedV10Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV9Body')}
+                  {t(locale, 'migratedV10Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1061,7 +1091,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV8')}
+                  {t(locale, 'downloadBackupV9')}
                 </button>
                 <button
                   type="button"
@@ -1171,6 +1201,13 @@ export function App() {
               onSaveEpochSeal={handleSaveEpochSeal}
             />
           )}
+          {activeModule === 'clearing' && (
+            <InstitutionalClearingHub
+              state={effectiveState}
+              auditorReadOnly={auditorReadOnly}
+              onCommitClearingBatch={handleCommitClearingBatch}
+            />
+          )}
           {activeModule === 'readiness' && (
             <ReadinessGate
               state={effectiveState}
@@ -1216,9 +1253,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V9.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V10.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v9 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v10 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>

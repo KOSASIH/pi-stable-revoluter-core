@@ -12,7 +12,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Web V9.0 Checks & Invariants
+    name: Web V10.0 Checks & Invariants
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,8 +41,8 @@ jobs:
       - name: Run full unit and invariant test suite
         run: npm test
 
-      - name: Verify V9.0 invariants explicitly
-        run: npx vitest run src/__tests__/v9-invariants.test.ts
+      - name: Verify V10.0 invariants explicitly
+        run: npx vitest run src/__tests__/v10-invariants.test.ts
 
       - name: Build production bundle
         run: npm run build
