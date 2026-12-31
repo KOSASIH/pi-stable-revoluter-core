@@ -12,7 +12,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Web V2.0 Checks
+    name: Web V3.0 Checks & Invariants
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,8 +38,11 @@ jobs:
       - name: Type-check TypeScript
         run: npx tsc --noEmit
 
-      - name: Run unit tests
+      - name: Run unit and V3.0 invariant tests
         run: npm test
+
+      - name: Verify V3.0 invariants suite explicitly
+        run: npx vitest run src/__tests__/v3-invariants.test.ts
 
       - name: Build production bundle
         run: npm run build

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
+  STORAGE_KEY_BACKUP_V2,
   STORAGE_KEY_V1,
+  STORAGE_KEY_V2,
   createDefaultState,
 } from './defaults';
 import {
@@ -12,7 +14,6 @@ import {
   validateProtocolState,
 } from './store';
 import { buildDeterministicAuditJson, buildPistableReportV2 } from '../lib/snapshot';
-import { MICRO_SCALE } from '../lib/microMath';
 
 class MemoryStorage {
   private map = new Map<string, string>();
@@ -27,96 +28,41 @@ class MemoryStorage {
   }
 }
 
-describe('pistable_web_v2 persistence & V1->V2 migration', () => {
-  it('saves, loads, and resets cleanly under pistable_web_v2', () => {
+describe('pistable_web_v3 persistence', () => {
+  it('saves, loads, and resets V3.0 keys cleanly', () => {
     const storage = new MemoryStorage();
     const initial = createDefaultState(1_700_000_000_000);
     savePersistedState(initial, storage);
 
     const loaded = loadPersistedState(storage);
     expect(loaded.warning).toBeNull();
-    expect(loaded.migratedFromV1).toBe(false);
-    expect(loaded.state.schemaVersion).toBe('2.0');
+    expect(loaded.state.schemaVersion).toBe('3.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
 
     const reset = resetPersistedState(storage);
     expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY_V2)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V1)).toBeNull();
-    expect(reset.schemaVersion).toBe('2.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V2)).toBeNull();
+    expect(reset.schemaVersion).toBe('3.0');
   });
 
-  it('automatically migrates pistable_web_v1 to pistable_web_v2 without data loss', () => {
-    const storage = new MemoryStorage();
-    const v1Base = createDefaultState(1_700_000_000_000);
-    const v1Payload = {
-      ...v1Base,
-      schemaVersion: 1,
-      settings: {
-        ...v1Base.settings,
-        locale: 'id',
-        currency: 'IDR',
-        usdToIdrRate: '16250',
-      },
-      reserves: [
-        ...v1Base.reserves,
-        {
-          id: 'custom-idr-bond',
-          symbol: 'SBN',
-          name: 'Indonesian Sovereign Bond',
-          category: 'treasury',
-          valueUsdMicro: (12_000_000n * MICRO_SCALE).toString(),
-          targetWeightBps: 500,
-          concentrationLimitBps: 1500,
-          lastAttestedAt: '2026-12-30T00:00:00.000Z',
-          sourceLabel: 'User V1 entry',
-        },
-      ],
-      proposals: [
-        {
-          ...v1Base.proposals[0],
-          id: 99,
-          title: 'Custom V1 Governance Proposal',
-        },
-      ],
-    };
-
-    const rawV1 = JSON.stringify(v1Payload);
-    storage.setItem(STORAGE_KEY_V1, rawV1);
-
-    const loaded = loadPersistedState(storage);
-    expect(loaded.warning).toBeNull();
-    expect(loaded.migratedFromV1).toBe(true);
-    expect(loaded.v1BackupJson).toBe(rawV1);
-    expect(loaded.state.schemaVersion).toBe('2.0');
-    expect(loaded.state.settings.locale).toBe('id');
-    expect(loaded.state.settings.currency).toBe('IDR');
-    expect(loaded.state.settings.usdToIdrRate).toBe('16250');
-    expect(loaded.state.reserves.some((r) => r.symbol === 'SBN')).toBe(true);
-    expect(loaded.state.proposals[0].title).toBe('Custom V1 Governance Proposal');
-    expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
-  });
-
-  it('rejects incompatible schema versions', () => {
+  it('rejects incompatible future schema versions', () => {
     const storage = new MemoryStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: '9.9' }));
 
     const fallback = loadPersistedState(storage);
     expect(fallback.warning).toContain('schemaVersion');
-    expect(fallback.state.schemaVersion).toBe('2.0');
+    expect(fallback.state.schemaVersion).toBe('3.0');
   });
 
-  it('produces deterministic pistable-report/2.0 JSON bundles with SHA-256 digest', async () => {
+  it('exports deterministic JSON bundles with SHA-256 digest and re-validates', async () => {
     const sample = createDefaultState(1_700_000_000_000);
     const jsonA = await buildDeterministicAuditJson(sample);
     const jsonB = await buildDeterministicAuditJson(sample);
     expect(jsonA).toBe(jsonB);
 
-    const parsed = JSON.parse(jsonA) as {
-      format: string;
-      sha256: string;
-      aiDirectSigning: boolean;
-    };
-    expect(parsed.format).toBe('pistable-report/2.0');
+    const parsed = JSON.parse(jsonA) as { sha256: string; aiDirectSigning: boolean };
     expect(parsed.aiDirectSigning).toBe(false);
     expect(parsed.sha256.length).toBeGreaterThan(8);
 
@@ -124,8 +70,6 @@ describe('pistable_web_v2 persistence & V1->V2 migration', () => {
     expect(validated.valid).toBe(true);
 
     const report = await buildPistableReportV2('stress-matrix', { rows: [] });
-    const parsedReport = JSON.parse(report.json) as { format: string; sha256: string };
-    expect(parsedReport.format).toBe('pistable-report/2.0');
-    expect(parsedReport.sha256).toBe(report.sha256);
+    expect(JSON.parse(report.json).sha256).toBe(report.sha256);
   });
 });

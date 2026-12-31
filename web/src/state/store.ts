@@ -4,13 +4,17 @@ import type {
   ProtocolState,
   ReserveAsset,
   SettingsState,
+  StressHistoryEntry,
 } from '../types/protocol';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
+  STORAGE_KEY_BACKUP_V2,
   STORAGE_KEY_V1,
+  STORAGE_KEY_V2,
   createDefaultState,
 } from './defaults';
+import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -72,6 +76,31 @@ function isProposal(value: unknown): value is GovernanceProposal {
   );
 }
 
+function isStressEntry(value: unknown): value is StressHistoryEntry {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.id === 'string' &&
+    typeof s.createdAt === 'string' &&
+    typeof s.totalScenarios === 'number' &&
+    typeof s.breakerCount === 'number' &&
+    isIntString(s.worstRatioBps)
+  );
+}
+
+function isBridgeState(value: unknown): value is BridgeState {
+  if (!value || typeof value !== 'object') return false;
+  const b = value as Record<string, unknown>;
+  return (
+    isIntString(b.sourceLockedPiMicro) &&
+    isIntString(b.destMintedPiMicro) &&
+    isIntString(b.totalBridgedSupplyPiMicro) &&
+    Array.isArray(b.processedNonces) &&
+    Array.isArray(b.messages) &&
+    typeof b.nextNonce === 'number'
+  );
+}
+
 function isSettings(value: unknown): value is SettingsState {
   if (!value || typeof value !== 'object') return false;
   const s = value as Record<string, unknown>;
@@ -96,7 +125,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
   const envelope = raw as Record<string, unknown>;
   if (
     (envelope.format === 'pistable-audit-snapshot-v1' ||
-      envelope.format === 'pistable-report/2.0') &&
+      envelope.format === 'pistable-report/2.0' ||
+      envelope.format === 'pistable-report/3.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -106,12 +136,20 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Migrate a V1.0 state payload (schemaVersion: 1) cleanly into V2.0 (schemaVersion: "2.0")
- * without losing FX rate, language, reserve basket edits, or governance proposals.
+ * Migrate either V1.0 (schemaVersion: 1) or V2.0 (schemaVersion: "2.0") state
+ * cleanly into V3.0 (schemaVersion: "3.0") preserving FX, language, reserves,
+ * proposals, and stress-test history.
  */
-export function migrateV1ToV2(v1Raw: unknown): ProtocolState | null {
-  const candidate = extractCandidate(v1Raw);
-  if (!candidate || candidate.schemaVersion !== 1) return null;
+export function migrateLegacyToV3(raw: unknown): {
+  state: ProtocolState;
+  fromVersion: '1.0' | '2.0';
+} | null {
+  const candidate = extractCandidate(raw);
+  if (!candidate) return null;
+
+  const isV1 = candidate.schemaVersion === 1 || candidate.schemaVersion === '1.0';
+  const isV2 = candidate.schemaVersion === '2.0' || candidate.schemaVersion === 2;
+  if (!isV1 && !isV2) return null;
 
   const fallback = createDefaultState();
   const rawSettings =
@@ -146,31 +184,42 @@ export function migrateV1ToV2(v1Raw: unknown): ProtocolState | null {
   };
 
   return {
-    schemaVersion: SCHEMA_VERSION,
-    updatedAt: new Date().toISOString(),
-    circulatingSupplyPiMicro: isIntString(candidate.circulatingSupplyPiMicro)
-      ? candidate.circulatingSupplyPiMicro
-      : fallback.circulatingSupplyPiMicro,
-    marketPriceUsdMicro: isIntString(candidate.marketPriceUsdMicro)
-      ? candidate.marketPriceUsdMicro
-      : fallback.marketPriceUsdMicro,
-    lastAdjustmentPiMicro: isIntString(candidate.lastAdjustmentPiMicro)
-      ? candidate.lastAdjustmentPiMicro
-      : fallback.lastAdjustmentPiMicro,
-    reserves:
-      Array.isArray(candidate.reserves) && candidate.reserves.every(isReserveAsset)
-        ? candidate.reserves
-        : fallback.reserves,
-    pegHistory:
-      Array.isArray(candidate.pegHistory) &&
-      candidate.pegHistory.every(isHistoryPoint)
-        ? candidate.pegHistory
-        : fallback.pegHistory,
-    proposals:
-      Array.isArray(candidate.proposals) && candidate.proposals.every(isProposal)
-        ? candidate.proposals
-        : fallback.proposals,
-    settings: migratedSettings,
+    fromVersion: isV2 ? '2.0' : '1.0',
+    state: {
+      schemaVersion: SCHEMA_VERSION,
+      updatedAt: new Date().toISOString(),
+      circulatingSupplyPiMicro: isIntString(candidate.circulatingSupplyPiMicro)
+        ? candidate.circulatingSupplyPiMicro
+        : fallback.circulatingSupplyPiMicro,
+      marketPriceUsdMicro: isIntString(candidate.marketPriceUsdMicro)
+        ? candidate.marketPriceUsdMicro
+        : fallback.marketPriceUsdMicro,
+      lastAdjustmentPiMicro: isIntString(candidate.lastAdjustmentPiMicro)
+        ? candidate.lastAdjustmentPiMicro
+        : fallback.lastAdjustmentPiMicro,
+      reserves:
+        Array.isArray(candidate.reserves) && candidate.reserves.every(isReserveAsset)
+          ? candidate.reserves
+          : fallback.reserves,
+      pegHistory:
+        Array.isArray(candidate.pegHistory) &&
+        candidate.pegHistory.every(isHistoryPoint)
+          ? candidate.pegHistory
+          : fallback.pegHistory,
+      proposals:
+        Array.isArray(candidate.proposals) && candidate.proposals.every(isProposal)
+          ? candidate.proposals
+          : fallback.proposals,
+      stressHistory:
+        Array.isArray(candidate.stressHistory) &&
+        candidate.stressHistory.every(isStressEntry)
+          ? candidate.stressHistory
+          : [],
+      bridge: isBridgeState(candidate.bridge)
+        ? candidate.bridge
+        : createInitialBridgeState(),
+      settings: migratedSettings,
+    },
   };
 }
 
@@ -178,24 +227,33 @@ export function validateProtocolState(raw: unknown): {
   valid: boolean;
   state: ProtocolState | null;
   error: string | null;
-  migratedFromV1?: boolean;
+  migratedFromVersion?: '1.0' | '2.0';
 } {
   const candidate = extractCandidate(raw);
   if (!candidate) {
     return { valid: false, state: null, error: 'Payload is not a JSON object.' };
   }
 
-  // Backward-compatible upgrade for V1.0 imports
-  if (candidate.schemaVersion === 1) {
-    const migrated = migrateV1ToV2(raw);
+  if (
+    candidate.schemaVersion === 1 ||
+    candidate.schemaVersion === '1.0' ||
+    candidate.schemaVersion === '2.0' ||
+    candidate.schemaVersion === 2
+  ) {
+    const migrated = migrateLegacyToV3(raw);
     if (!migrated) {
       return {
         valid: false,
         state: null,
-        error: 'Could not migrate V1.0 payload to schemaVersion "2.0".',
+        error: 'Could not migrate legacy payload to schemaVersion "3.0".',
       };
     }
-    return { valid: true, state: migrated, error: null, migratedFromV1: true };
+    return {
+      valid: true,
+      state: migrated.state,
+      error: null,
+      migratedFromVersion: migrated.fromVersion,
+    };
   }
 
   if (candidate.schemaVersion !== SCHEMA_VERSION) {
@@ -223,6 +281,12 @@ export function validateProtocolState(raw: unknown): {
   if (!Array.isArray(candidate.proposals) || !candidate.proposals.every(isProposal)) {
     return { valid: false, state: null, error: 'Invalid proposals array.' };
   }
+  if (!Array.isArray(candidate.stressHistory) || !candidate.stressHistory.every(isStressEntry)) {
+    return { valid: false, state: null, error: 'Invalid stressHistory array.' };
+  }
+  if (!isBridgeState(candidate.bridge)) {
+    return { valid: false, state: null, error: 'Invalid bridge state.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -240,9 +304,8 @@ export function validateProtocolState(raw: unknown): {
 export interface LoadStateResult {
   state: ProtocolState;
   warning: string | null;
-  migratedFromV1: boolean;
-  /** Raw V1.0 JSON captured before migration so users can download a backup */
-  v1BackupJson: string | null;
+  migratedFromVersion: '1.0' | '2.0' | null;
+  backupJson: string | null;
 }
 
 export function loadPersistedState(
@@ -254,67 +317,78 @@ export function loadPersistedState(
     return {
       state: createDefaultState(),
       warning: null,
-      migratedFromV1: false,
-      v1BackupJson: null,
+      migratedFromVersion: null,
+      backupJson: null,
     };
   }
 
   try {
-    const rawV2 = target.getItem(STORAGE_KEY);
-    if (rawV2) {
-      const parsedV2: unknown = JSON.parse(rawV2);
-      const check = validateProtocolState(parsedV2);
+    const rawV3 = target.getItem(STORAGE_KEY);
+    if (rawV3) {
+      const parsedV3: unknown = JSON.parse(rawV3);
+      const check = validateProtocolState(parsedV3);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
-          migratedFromV1: false,
-          v1BackupJson: null,
+          migratedFromVersion: null,
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V2),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V2.0 defaults.`,
-        migratedFromV1: false,
-        v1BackupJson: null,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V3.0 defaults.`,
+        migratedFromVersion: null,
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V2),
       };
     }
 
-    // Attempt automatic backward-compatible migration from pistable_web_v1
+    // Primary migration path: pistable_web_v2 -> pistable_web_v3
+    const rawV2 = target.getItem(STORAGE_KEY_V2);
+    if (rawV2) {
+      const parsedV2: unknown = JSON.parse(rawV2);
+      const migrated = migrateLegacyToV3(parsedV2);
+      if (migrated) {
+        target.setItem(STORAGE_KEY_BACKUP_V2, rawV2);
+        target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
+        return {
+          state: migrated.state,
+          warning: null,
+          migratedFromVersion: migrated.fromVersion,
+          backupJson: rawV2,
+        };
+      }
+    }
+
+    // Direct fallback migration path: pistable_web_v1 -> pistable_web_v3
     const rawV1 = target.getItem(STORAGE_KEY_V1);
     if (rawV1) {
       const parsedV1: unknown = JSON.parse(rawV1);
-      const migrated = migrateV1ToV2(parsedV1);
+      const migrated = migrateLegacyToV3(parsedV1);
       if (migrated) {
-        // Persist migrated V2 state while retaining V1 key intact as a safety backup
-        target.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        target.setItem(STORAGE_KEY_BACKUP_V2, rawV1);
+        target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
-          state: migrated,
+          state: migrated.state,
           warning: null,
-          migratedFromV1: true,
-          v1BackupJson: rawV1,
+          migratedFromVersion: migrated.fromVersion,
+          backupJson: rawV1,
         };
       }
-      return {
-        state: createDefaultState(),
-        warning: `Detected ${STORAGE_KEY_V1} but could not migrate schema. Loaded clean V2.0 defaults.`,
-        migratedFromV1: false,
-        v1BackupJson: rawV1,
-      };
     }
 
     return {
       state: createDefaultState(),
       warning: null,
-      migratedFromV1: false,
-      v1BackupJson: null,
+      migratedFromVersion: null,
+      backupJson: null,
     };
   } catch {
     return {
       state: createDefaultState(),
-      warning: `Could not parse persisted browser state. Loaded clean V2.0 defaults.`,
-      migratedFromV1: false,
-      v1BackupJson: null,
+      warning: 'Could not parse persisted browser state. Loaded clean V3.0 defaults.',
+      migratedFromVersion: null,
+      backupJson: null,
     };
   }
 }
@@ -341,7 +415,9 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V2);
     } catch {
       // Ignore storage errors gracefully
     }

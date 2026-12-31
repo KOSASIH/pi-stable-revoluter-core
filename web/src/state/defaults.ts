@@ -4,10 +4,13 @@ import {
   MICRO_SCALE,
   PEG_USD_MICRO,
 } from '../lib/microMath';
+import { createInitialBridgeState } from '../lib/bridgeSim';
 
 export const STORAGE_KEY_V1 = 'pistable_web_v1';
-export const STORAGE_KEY = 'pistable_web_v2';
-export const SCHEMA_VERSION = '2.0';
+export const STORAGE_KEY_V2 = 'pistable_web_v2';
+export const STORAGE_KEY_BACKUP_V2 = 'pistable_web_backup_v2';
+export const STORAGE_KEY = 'pistable_web_v3';
+export const SCHEMA_VERSION = '3.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();
@@ -160,6 +163,8 @@ export function createDefaultState(nowMs = Date.now()): ProtocolState {
         createdAt: nowMs - 12 * 24 * 60 * 60 * 1000,
       },
     ],
+    stressHistory: [],
+    bridge: createInitialBridgeState(),
     settings: {
       locale: 'en',
       currency: 'USD',

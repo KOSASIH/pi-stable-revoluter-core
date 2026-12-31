@@ -124,6 +124,23 @@ const dictionary = {
     migratedBannerBody:
       'Your FX rate, language, reserves, and proposals were preserved under schemaVersion "2.0".',
     downloadV1Backup: 'Download V1 Backup',
+    navBridge: 'Bridge Simulator',
+    navPor: 'PoR Verifier',
+    bridgeTitle: 'Cross-Chain Bridge Simulator',
+    bridgeSubtitle:
+      'Sandbox lock-and-mint and burn-and-release routing across isolated lanes enforcing strict BigInt global supply conservation.',
+    bridgeSubmitHeading: 'Simulate Bridge Message',
+    replayTestBtn: 'Test Replay Attack',
+    porTitle: 'Proof-of-Reserve & Merkle Verifier',
+    porSubtitle:
+      'Browser-side Web Crypto SHA-256 Merkle roots, per-asset inclusion proofs, and tamper detection over the active reserve basket.',
+    exportPorBundle: 'Export pistable-por-bundle/3.0',
+    verifyPorBundle: 'Verify Bundle JSON',
+    runTamperCheck: 'Run +1 Micro-USD Tamper Test',
+    migratedV3Title: 'Migrated to pistable_web_v3 (schemaVersion "3.0")',
+    migratedV3Body:
+      'Your FX rate, language, reserves, governance proposals, and stress-test history were preserved. Backup stored under pistable_web_backup_v2.',
+    downloadBackupV2: 'Download Backup JSON',
   },
   id: {
     brand: 'PiStable',
@@ -248,6 +265,23 @@ const dictionary = {
     migratedBannerBody:
       'Kurs FX, bahasa, cadangan, dan proposal Anda dipertahankan di bawah schemaVersion "2.0".',
     downloadV1Backup: 'Unduh Cadangan V1',
+    navBridge: 'Simulator Bridge',
+    navPor: 'Verifikator PoR',
+    bridgeTitle: 'Simulator Bridge Lintas-Rantai',
+    bridgeSubtitle:
+      'Simulasi lock-and-mint serta burn-and-release antar jalur sandbox terisolasi dengan konservasi suplai BigInt ketat.',
+    bridgeSubmitHeading: 'Simulasikan Pesan Bridge',
+    replayTestBtn: 'Uji Serangan Replay',
+    porTitle: 'Verifikator Proof-of-Reserve & Merkle',
+    porSubtitle:
+      'Akar Merkle SHA-256 berbasis Web Crypto di browser, bukti inklusi per aset, dan deteksi manipulasi keranjang cadangan.',
+    exportPorBundle: 'Ekspor pistable-por-bundle/3.0',
+    verifyPorBundle: 'Verifikasi JSON Bundel',
+    runTamperCheck: 'Uji Manipulasi +1 Mikro-USD',
+    migratedV3Title: 'Dimigrasi ke pistable_web_v3 (schemaVersion "3.0")',
+    migratedV3Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, dan riwayat uji stres Anda dipertahankan. Cadangan disimpan di pistable_web_backup_v2.',
+    downloadBackupV2: 'Unduh JSON Cadangan',
   },
 } as const;
 

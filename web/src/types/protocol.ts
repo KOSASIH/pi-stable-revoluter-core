@@ -1,10 +1,14 @@
+import type { BridgeState } from '../lib/bridgeSim';
+
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
 export type ModuleId =
   | 'overview'
   | 'simulator'
   | 'stress'
+  | 'bridge'
   | 'reserves'
+  | 'por'
   | 'rpc'
   | 'contracts'
   | 'governance';
@@ -69,6 +73,14 @@ export interface SettingsState {
   adjustmentFactorBps: number;
 }
 
+export interface StressHistoryEntry {
+  id: string;
+  createdAt: string;
+  totalScenarios: number;
+  breakerCount: number;
+  worstRatioBps: string;
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -84,6 +96,10 @@ export interface ProtocolState {
   pegHistory: PegHistoryPoint[];
   /** Local governance sandbox queue */
   proposals: GovernanceProposal[];
+  /** Saved stress-test matrix snapshots */
+  stressHistory: StressHistoryEntry[];
+  /** Isolated cross-chain bridge sandbox state */
+  bridge: BridgeState;
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

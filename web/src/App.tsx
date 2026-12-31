@@ -3,7 +3,9 @@ import {
   Activity,
   SlidersHorizontal,
   Grid3X3,
+  ArrowLeftRight,
   Landmark,
+  ShieldCheck,
   Radio,
   FileCode2,
   Vote,
@@ -22,6 +24,9 @@ import { GovernanceModule } from './components/GovernanceModule';
 import { SettingsModal } from './components/SettingsModal';
 import { RpcInspector } from './modules/RpcInspector';
 import { StressMatrix } from './modules/StressMatrix';
+import { BridgeSimulator } from './modules/BridgeSimulator';
+import { ReserveProofVerifier } from './modules/ReserveProofVerifier';
+import type { BridgeState } from './lib/bridgeSim';
 import {
   loadPersistedState,
   resetPersistedState,
@@ -52,11 +57,11 @@ export function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(
     initialLoad.warning,
   );
-  const [v1BackupJson, setV1BackupJson] = useState<string | null>(
-    initialLoad.v1BackupJson,
+  const [backupJson, setBackupJson] = useState<string | null>(
+    initialLoad.backupJson,
   );
   const [showMigrationBanner, setShowMigrationBanner] = useState<boolean>(
-    initialLoad.migratedFromV1,
+    Boolean(initialLoad.migratedFromVersion),
   );
   const [activeModule, setActiveModule] = useState<ModuleId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -79,7 +84,9 @@ export function App() {
     { id: 'overview', label: t(locale, 'navOverview'), icon: Activity },
     { id: 'simulator', label: t(locale, 'navSimulator'), icon: SlidersHorizontal },
     { id: 'stress', label: t(locale, 'navStress'), icon: Grid3X3 },
+    { id: 'bridge', label: t(locale, 'navBridge'), icon: ArrowLeftRight },
     { id: 'reserves', label: t(locale, 'navReserves'), icon: Landmark },
+    { id: 'por', label: t(locale, 'navPor'), icon: ShieldCheck },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
     { id: 'contracts', label: t(locale, 'navContracts'), icon: FileCode2 },
     { id: 'governance', label: t(locale, 'navGovernance'), icon: Vote },
@@ -255,18 +262,26 @@ export function App() {
     }
   };
 
+  const handleUpdateBridge = (nextBridge: BridgeState) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      bridge: nextBridge,
+    }));
+  };
+
   const handleConfirmReset = () => {
     const clean = resetPersistedState();
     setState(clean);
     setStorageWarning(null);
-    setV1BackupJson(null);
+    setBackupJson(null);
     setShowMigrationBanner(false);
     setResetOpen(false);
   };
 
-  const handleDownloadV1Backup = () => {
-    if (!v1BackupJson) return;
-    triggerJsonDownload('pistable-web-v1-backup.json', v1BackupJson);
+  const handleDownloadBackup = () => {
+    if (!backupJson) return;
+    triggerJsonDownload('pistable-web-backup-v2.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -465,24 +480,24 @@ export function App() {
             isLiveConnected={isLiveConnected}
           />
 
-          {showMigrationBanner && v1BackupJson && (
+          {showMigrationBanner && backupJson && (
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedBannerTitle')}
+                  {t(locale, 'migratedV3Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedBannerBody')}
+                  {t(locale, 'migratedV3Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleDownloadV1Backup}
+                  onClick={handleDownloadBackup}
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadV1Backup')}
+                  {t(locale, 'downloadBackupV2')}
                 </button>
                 <button
                   type="button"
@@ -511,6 +526,13 @@ export function App() {
             />
           )}
           {activeModule === 'stress' && <StressMatrix state={state} />}
+          {activeModule === 'bridge' && (
+            <BridgeSimulator
+              locale={locale}
+              bridge={state.bridge}
+              onUpdateBridge={handleUpdateBridge}
+            />
+          )}
           {activeModule === 'reserves' && (
             <ReserveConsoleModule
               state={state}
@@ -519,6 +541,7 @@ export function App() {
               onUpdateLimit={handleUpdateLimit}
             />
           )}
+          {activeModule === 'por' && <ReserveProofVerifier state={state} />}
           {activeModule === 'rpc' && (
             <RpcInspector
               locale={locale}
@@ -548,9 +571,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V2.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V3.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v2 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v3 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>
