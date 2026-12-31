@@ -11,7 +11,9 @@ export type MutatingActionType =
   | 'ledger_post'
   | 'state_import'
   | 'state_reset'
-  | 'settings_update';
+  | 'settings_update'
+  | 'policy_update'
+  | 'readiness_save';
 
 export interface BlockedMutationEvent {
   id: string;

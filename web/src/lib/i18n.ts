@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, bridge state, ledger entries, proposals, and settings stored under pistable_web_v5 (plus legacy backups).',
+      'This clears all custom reserves, simulations, bridge state, ledger entries, policies, readiness reports, proposals, and settings stored under pistable_web_v6 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -170,6 +170,20 @@ const dictionary = {
     migratedV5Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, and ledger entries were preserved. Backup stored under pistable_web_backup_v4.',
     downloadBackupV4: 'Download V4 Backup',
+    navReplay: 'State Replay',
+    navPolicy: 'Policy Engine',
+    replayTitle: 'Deterministic State Replay & Time-Travel Verifier',
+    replaySubtitle:
+      'Rebuild BigInt balances solely from SHA-256 hash-chained ledger entries (seq 0 → N) and verify delta === 0n parity against active UI state.',
+    policyTitle: 'Declarative Policy-as-Code Evaluator',
+    policySubtitle:
+      'Zero-eval JSON ruleset (pistable-policy/6.0) checking reserve concentration, collateral floor, bridge outflow caps, governance thresholds, and sandbox enforcement.',
+    exportPolicyReport: 'Export pistable-policy-report/6.0',
+    savePolicyBtn: 'Apply Policy Thresholds',
+    migratedV6Title: 'Migrated to pistable_web_v6 (schemaVersion "6.0")',
+    migratedV6Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, and readiness reports were preserved. Backup stored under pistable_web_backup_v5.',
+    downloadBackupV5: 'Download V5 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -275,7 +289,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, proposal, dan pengaturan di bawah pistable_web_v5 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, kebijakan, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v6 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -340,6 +354,20 @@ const dictionary = {
     migratedV5Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, dan entri buku besar dipertahankan. Cadangan disimpan di pistable_web_backup_v4.',
     downloadBackupV4: 'Unduh Cadangan V4',
+    navReplay: 'Putar Ulang State',
+    navPolicy: 'Mesin Kebijakan',
+    replayTitle: 'Verifikator Putar Ulang & Time-Travel State',
+    replaySubtitle:
+      'Bangun ulang saldo BigInt dari entri buku besar SHA-256 (urut 0 → N) dan verifikasi kesetaraan delta === 0n terhadap state UI aktif.',
+    policyTitle: 'Evaluator Kebijakan Deklaratif (Policy-as-Code)',
+    policySubtitle:
+      'Aturan JSON tanpa eval (pistable-policy/6.0) yang memeriksa konsentrasi cadangan, lantai kolateral, batas bridge, kuorum/timelock, dan penegakan sandbox.',
+    exportPolicyReport: 'Ekspor pistable-policy-report/6.0',
+    savePolicyBtn: 'Terapkan Ambang Kebijakan',
+    migratedV6Title: 'Dimigrasi ke pistable_web_v6 (schemaVersion "6.0")',
+    migratedV6Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, dan laporan kesiapan dipertahankan. Cadangan disimpan di pistable_web_backup_v5.',
+    downloadBackupV5: 'Unduh Cadangan V5',
   },
 } as const;
 

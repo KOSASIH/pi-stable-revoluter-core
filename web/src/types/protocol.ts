@@ -1,5 +1,6 @@
 import type { BridgeState } from '../lib/bridgeSim';
 import type { LedgerEntry } from '../lib/ledgerChain';
+import type { PolicyRuleset } from '../lib/policyEngine';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
@@ -11,6 +12,8 @@ export type ModuleId =
   | 'reserves'
   | 'por'
   | 'ledger'
+  | 'replay'
+  | 'policy'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -92,6 +95,18 @@ export interface PorSnapshotMeta {
   coverageRatioBps: string;
 }
 
+export interface SavedReadinessReportMeta {
+  id: string;
+  evaluatedAt: string;
+  overallStatus: 'PASS' | 'WARN' | 'FAIL';
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  abiManifestSha256: string;
+  porMerkleRoot: string;
+  ledgerHeadHash: string;
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -115,6 +130,10 @@ export interface ProtocolState {
   porSnapshots: PorSnapshotMeta[];
   /** Double-entry SHA-256 hash-chained reconciliation ledger */
   ledgerEntries: LedgerEntry[];
+  /** Saved V5.0+ Go-Live Readiness Gate report snapshots */
+  readinessReports: SavedReadinessReportMeta[];
+  /** Declarative Policy-as-Code ruleset (pistable-policy/6.0) */
+  policy: PolicyRuleset;
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

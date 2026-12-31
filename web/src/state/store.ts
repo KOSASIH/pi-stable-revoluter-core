@@ -4,6 +4,7 @@ import type {
   PorSnapshotMeta,
   ProtocolState,
   ReserveAsset,
+  SavedReadinessReportMeta,
   SettingsState,
   StressHistoryEntry,
 } from '../types/protocol';
@@ -13,16 +14,22 @@ import {
   STORAGE_KEY_BACKUP_V2,
   STORAGE_KEY_BACKUP_V3,
   STORAGE_KEY_BACKUP_V4,
+  STORAGE_KEY_BACKUP_V5,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
   STORAGE_KEY_V4,
+  STORAGE_KEY_V5,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
 import type { LedgerEntry, LedgerLine } from '../lib/ledgerChain';
+import {
+  createDefaultPolicyRuleset,
+  isValidPolicyRuleset,
+} from '../lib/policyEngine';
 
-export type LegacySchemaVersion = '1.0' | '2.0' | '3.0' | '4.0';
+export type LegacySchemaVersion = '1.0' | '2.0' | '3.0' | '4.0' | '5.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -120,6 +127,26 @@ function isPorSnapshotMeta(value: unknown): value is PorSnapshotMeta {
   );
 }
 
+function isSavedReadinessReportMeta(
+  value: unknown,
+): value is SavedReadinessReportMeta {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.evaluatedAt === 'string' &&
+    (r.overallStatus === 'PASS' ||
+      r.overallStatus === 'WARN' ||
+      r.overallStatus === 'FAIL') &&
+    typeof r.passCount === 'number' &&
+    typeof r.warnCount === 'number' &&
+    typeof r.failCount === 'number' &&
+    typeof r.abiManifestSha256 === 'string' &&
+    typeof r.porMerkleRoot === 'string' &&
+    typeof r.ledgerHeadHash === 'string'
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -174,7 +201,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/2.0' ||
       envelope.format === 'pistable-report/3.0' ||
       envelope.format === 'pistable-report/4.0' ||
-      envelope.format === 'pistable-report/5.0') &&
+      envelope.format === 'pistable-report/5.0' ||
+      envelope.format === 'pistable-report/6.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -190,16 +218,18 @@ function detectLegacyVersion(
   if (schemaVersion === 2 || schemaVersion === '2.0') return '2.0';
   if (schemaVersion === 3 || schemaVersion === '3.0') return '3.0';
   if (schemaVersion === 4 || schemaVersion === '4.0') return '4.0';
+  if (schemaVersion === 5 || schemaVersion === '5.0') return '5.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0 / V2.0 / V3.0 / V4.0 -> V5.0 (schemaVersion: "5.0").
+ * V1.0 / V2.0 / V3.0 / V4.0 / V5.0 -> V6.0 (schemaVersion: "6.0").
  * Preserves FX settings, EN/ID locale, reserves, proposals, stress history,
- * bridge lane balances, PoR snapshots, and double-entry ledger entries without data loss.
+ * bridge lane balances, PoR snapshots, double-entry ledger entries,
+ * saved V5.0 readiness reports, and policy ruleset without data loss.
  */
-export function migrateLegacyToV5(raw: unknown): {
+export function migrateLegacyToV6(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -286,6 +316,14 @@ export function migrateLegacyToV5(raw: unknown): {
         candidate.ledgerEntries.every(isLedgerEntry)
           ? candidate.ledgerEntries
           : [],
+      readinessReports:
+        Array.isArray(candidate.readinessReports) &&
+        candidate.readinessReports.every(isSavedReadinessReportMeta)
+          ? candidate.readinessReports
+          : [],
+      policy: isValidPolicyRuleset(candidate.policy)
+        ? candidate.policy
+        : createDefaultPolicyRuleset(),
       settings: migratedSettings,
     },
   };
@@ -304,7 +342,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV5(raw);
+    const migrated = migrateLegacyToV6(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -357,6 +395,15 @@ export function validateProtocolState(raw: unknown): {
   if (!Array.isArray(candidate.ledgerEntries) || !candidate.ledgerEntries.every(isLedgerEntry)) {
     return { valid: false, state: null, error: 'Invalid ledgerEntries array.' };
   }
+  if (
+    !Array.isArray(candidate.readinessReports) ||
+    !candidate.readinessReports.every(isSavedReadinessReportMeta)
+  ) {
+    return { valid: false, state: null, error: 'Invalid readinessReports array.' };
+  }
+  if (!isValidPolicyRuleset(candidate.policy)) {
+    return { valid: false, state: null, error: 'Invalid policy ruleset.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -393,28 +440,29 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV5 = target.getItem(STORAGE_KEY);
-    if (rawV5) {
-      const parsedV5: unknown = JSON.parse(rawV5);
-      const check = validateProtocolState(parsedV5);
+    const rawV6 = target.getItem(STORAGE_KEY);
+    if (rawV6) {
+      const parsedV6: unknown = JSON.parse(rawV6);
+      const check = validateProtocolState(parsedV6);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V4),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V5),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V5.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V6.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V4),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V5),
       };
     }
 
-    // Chained migration priority: v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v5 -> v4 -> v3 -> v2 -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V5,
       STORAGE_KEY_V4,
       STORAGE_KEY_V3,
       STORAGE_KEY_V2,
@@ -424,9 +472,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV5(parsedLegacy);
+      const migrated = migrateLegacyToV6(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V4, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V5, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -446,7 +494,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V5.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V6.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -475,10 +523,12 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V5);
       target.removeItem(STORAGE_KEY_V4);
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V5);
       target.removeItem(STORAGE_KEY_BACKUP_V4);
       target.removeItem(STORAGE_KEY_BACKUP_V3);
       target.removeItem(STORAGE_KEY_BACKUP_V2);

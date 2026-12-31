@@ -5,16 +5,19 @@ import {
   PEG_USD_MICRO,
 } from '../lib/microMath';
 import { createInitialBridgeState } from '../lib/bridgeSim';
+import { createDefaultPolicyRuleset } from '../lib/policyEngine';
 
 export const STORAGE_KEY_V1 = 'pistable_web_v1';
 export const STORAGE_KEY_V2 = 'pistable_web_v2';
 export const STORAGE_KEY_V3 = 'pistable_web_v3';
 export const STORAGE_KEY_V4 = 'pistable_web_v4';
+export const STORAGE_KEY_V5 = 'pistable_web_v5';
 export const STORAGE_KEY_BACKUP_V2 = 'pistable_web_backup_v2';
 export const STORAGE_KEY_BACKUP_V3 = 'pistable_web_backup_v3';
 export const STORAGE_KEY_BACKUP_V4 = 'pistable_web_backup_v4';
-export const STORAGE_KEY = 'pistable_web_v5';
-export const SCHEMA_VERSION = '5.0';
+export const STORAGE_KEY_BACKUP_V5 = 'pistable_web_backup_v5';
+export const STORAGE_KEY = 'pistable_web_v6';
+export const SCHEMA_VERSION = '6.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();
@@ -171,6 +174,8 @@ export function createDefaultState(nowMs = Date.now()): ProtocolState {
     bridge: createInitialBridgeState(),
     porSnapshots: [],
     ledgerEntries: [],
+    readinessReports: [],
+    policy: createDefaultPolicyRuleset(),
     settings: {
       locale: 'en',
       currency: 'USD',
