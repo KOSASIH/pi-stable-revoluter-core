@@ -1,4 +1,5 @@
 import { computeDualValueMetrics, exportDualValueBundleV8 } from './dualValue';
+import { runChaosFaultLab } from './chaosEngine';
 import { verifyLedgerChain, type LedgerEntry } from './ledgerChain';
 import {
   MICRO_SCALE,
@@ -137,6 +138,60 @@ export async function runBenchmarkSuite(input: {
     benchmarks.push({
       id: 'ledger_sha256_verify',
       label: `SHA-256 Ledger Chain Verify (${ledgerEntries.length} entries)`,
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 5. pistable-epoch-seal/9.0 Schema Validation (V9.0)
+  {
+    const dummyHash = '0'.repeat(64);
+    const sampleEpochSeal = {
+      format: 'pistable-epoch-seal/9.0',
+      aiDirectSigning: false,
+      pegUsdMicro: '314159000000',
+      epochIndex: 0,
+      prevEpochSealHash: 'genesis',
+      chaosSeed: 314159,
+      masterMerkleRoot: dummyHash,
+      sealHash: dummyHash,
+      generatedAt: runAt,
+      layers: [
+        {
+          layer: 'v9_chaos_drill',
+          schemaFormat: 'pistable-chaos-report/9.0',
+          digest: dummyHash,
+          leafHash: dummyHash,
+        },
+      ],
+    };
+    const iterations = 1_000;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      validateBundleAgainstSchema(sampleEpochSeal, 'pistable-epoch-seal/9.0');
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'epoch_seal_schema_validate',
+      label: 'Schema Validation: pistable-epoch-seal/9.0',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 6. Deterministic Chaos Fault Lab Suite (V9.0)
+  {
+    const iterations = 5;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      await runChaosFaultLab({ state, ledgerEntries, seed: 314159 + i });
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'chaos_fault_lab_suite',
+      label: 'Chaos Fault Lab 5-Scenario Drill (V9.0)',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),

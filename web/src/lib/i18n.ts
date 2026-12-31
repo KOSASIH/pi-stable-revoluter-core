@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, dual-value scenarios, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v8 (plus legacy backups).',
+      'This clears all custom reserves, simulations, dual-value scenarios, chaos drills, epoch seals, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v9 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -192,10 +192,10 @@ const dictionary = {
       'Strictly separates closed-loop sPI (PEG_USD_MICRO = 314,159,000,000) from open-market mPI with pure BigInt liquidity-gap and redemption-throttle controls.',
     schemasTitle: 'Zero-Dependency JSON Schema Validator',
     schemasSubtitle:
-      'Validate PiStable export bundles (formats 2.0–8.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
+      'Validate PiStable export bundles (formats 2.0–9.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
     benchmarksTitle: 'Automated Performance Benchmark Suite',
     benchmarksSubtitle:
-      'Measure in-browser BigInt peg math, V8.0 dual-value liquidity-gap math, pistable-dual-value/8.0 schema validation, and SHA-256 ledger chain verification.',
+      'Measure in-browser BigInt peg math, V8.0 dual-value liquidity-gap math, pistable-dual-value/8.0 & pistable-epoch-seal/9.0 schema validation, SHA-256 ledger verification, and Chaos Fault Lab drills.',
     migratedV8Title: 'Migrated to pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, and benchmark history were preserved. Backup stored under pistable_web_backup_v7.',
@@ -204,6 +204,22 @@ const dictionary = {
     saveDualScenario: 'Save Dual-Value Scenario',
     runBenchmarksBtn: 'Run Benchmark Suite',
     exportBenchmarkReport: 'Export pistable-benchmark-report/7.0',
+    navChaos: 'Chaos Fault Lab',
+    navEpochs: 'Epoch Audit Seal',
+    chaosTitle: 'Deterministic Chaos & Adversarial Fault Lab',
+    chaosSubtitle:
+      'Reproducible Mulberry32 adversarial drills on isolated deep-cloned state snapshots using pure BigInt math (SIMULATION / SANDBOX, AI_DIRECT_SIGNING = FALSE).',
+    runChaosBtn: 'Run 5 Fault Drills',
+    exportChaosReport: 'Export pistable-chaos-report/9.0',
+    epochsTitle: 'Multi-Epoch Cryptographic Audit Seal',
+    epochsSubtitle:
+      'Seals V2.0–V9.0 bundle digests into a canonical SHA-256 Merkle master root chained across epochs (prevEpochSealHash → genesis).',
+    generateEpochSealBtn: 'Seal New Epoch',
+    exportEpochSeal: 'Export pistable-epoch-seal/9.0',
+    migratedV9Title: 'Migrated to pistable_web_v9 (schemaVersion "9.0")',
+    migratedV9Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, benchmark history, and dual-value scenario were preserved. Backup stored under pistable_web_backup_v8.',
+    downloadBackupV8: 'Download V8 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -309,7 +325,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v8 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, latihan chaos, segel epoch, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v9 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -396,10 +412,10 @@ const dictionary = {
       'Memisahkan secara ketat sPI tertutup (PEG_USD_MICRO = 314,159,000,000) dari mPI pasar terbuka dengan perhitungan celah likuiditas BigInt dan throttle penebusan.',
     schemasTitle: 'Validator Skema JSON Tanpa Dependensi',
     schemasSubtitle:
-      'Validasi bundel ekspor PiStable (format 2.0–8.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
+      'Validasi bundel ekspor PiStable (format 2.0–9.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
     benchmarksTitle: 'Suite Benchmark Performa Otomatis',
     benchmarksSubtitle:
-      'Ukur performa matematika peg BigInt, celah likuiditas dual-value V8.0, validasi skema pistable-dual-value/8.0, dan verifikasi rantai SHA-256.',
+      'Ukur performa matematika peg BigInt, celah likuiditas dual-value V8.0, validasi skema pistable-dual-value/8.0 & pistable-epoch-seal/9.0, rantai SHA-256, dan latihan Chaos Fault Lab.',
     migratedV8Title: 'Dimigrasi ke pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, dan riwayat benchmark dipertahankan. Cadangan disimpan di pistable_web_backup_v7.',
@@ -408,6 +424,22 @@ const dictionary = {
     saveDualScenario: 'Simpan Skenario Dual-Value',
     runBenchmarksBtn: 'Jalankan Benchmark',
     exportBenchmarkReport: 'Ekspor pistable-benchmark-report/7.0',
+    navChaos: 'Lab Fault Chaos',
+    navEpochs: 'Segel Audit Epoch',
+    chaosTitle: 'Lab Fault Chaos & Adversarial Deterministik',
+    chaosSubtitle:
+      'Latihan adversarial Mulberry32 yang dapat direproduksi pada snapshot salinan terisolasi menggunakan matematika BigInt murni (SIMULATION / SANDBOX, AI_DIRECT_SIGNING = FALSE).',
+    runChaosBtn: 'Jalankan 5 Latihan Fault',
+    exportChaosReport: 'Ekspor pistable-chaos-report/9.0',
+    epochsTitle: 'Segel Audit Kriptografi Multi-Epoch',
+    epochsSubtitle:
+      'Menyegel digest bundel V2.0–V9.0 ke akar Merkle master SHA-256 kanonik yang dirantai antar epoch (prevEpochSealHash → genesis).',
+    generateEpochSealBtn: 'Segel Epoch Baru',
+    exportEpochSeal: 'Ekspor pistable-epoch-seal/9.0',
+    migratedV9Title: 'Dimigrasi ke pistable_web_v9 (schemaVersion "9.0")',
+    migratedV9Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, riwayat benchmark, dan skenario dual-value dipertahankan. Cadangan disimpan di pistable_web_backup_v8.',
+    downloadBackupV8: 'Unduh Cadangan V8',
   },
 } as const;
 

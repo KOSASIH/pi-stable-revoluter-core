@@ -1,5 +1,6 @@
 import type {
   BenchmarkHistoryEntry,
+  ChaosHistoryEntry,
   GovernanceProposal,
   PegHistoryPoint,
   PorSnapshotMeta,
@@ -18,6 +19,7 @@ import {
   STORAGE_KEY_BACKUP_V5,
   STORAGE_KEY_BACKUP_V6,
   STORAGE_KEY_BACKUP_V7,
+  STORAGE_KEY_BACKUP_V8,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -25,6 +27,7 @@ import {
   STORAGE_KEY_V5,
   STORAGE_KEY_V6,
   STORAGE_KEY_V7,
+  STORAGE_KEY_V8,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
@@ -37,6 +40,7 @@ import {
   createDefaultDualValueScenario,
   type DualValueScenario,
 } from '../lib/dualValue';
+import type { EpochSealBundleV9 } from '../lib/epochSeal';
 
 export type LegacySchemaVersion =
   | '1.0'
@@ -45,7 +49,8 @@ export type LegacySchemaVersion =
   | '4.0'
   | '5.0'
   | '6.0'
-  | '7.0';
+  | '7.0'
+  | '8.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -188,6 +193,34 @@ function isDualValueScenario(value: unknown): value is DualValueScenario {
   );
 }
 
+function isChaosHistoryEntry(value: unknown): value is ChaosHistoryEntry {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.id === 'string' &&
+    typeof c.runAt === 'string' &&
+    typeof c.seed === 'number' &&
+    typeof c.scenarioCount === 'number' &&
+    typeof c.containedCount === 'number' &&
+    typeof c.breachedCount === 'number' &&
+    typeof c.reportDigest === 'string'
+  );
+}
+
+function isEpochSealBundleV9(value: unknown): value is EpochSealBundleV9 {
+  if (!value || typeof value !== 'object') return false;
+  const e = value as Record<string, unknown>;
+  return (
+    e.format === 'pistable-epoch-seal/9.0' &&
+    e.aiDirectSigning === false &&
+    typeof e.epochIndex === 'number' &&
+    typeof e.prevEpochSealHash === 'string' &&
+    typeof e.masterMerkleRoot === 'string' &&
+    typeof e.sealHash === 'string' &&
+    Array.isArray(e.layers)
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -245,7 +278,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/5.0' ||
       envelope.format === 'pistable-report/6.0' ||
       envelope.format === 'pistable-report/7.0' ||
-      envelope.format === 'pistable-report/8.0') &&
+      envelope.format === 'pistable-report/8.0' ||
+      envelope.format === 'pistable-report/9.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -264,16 +298,18 @@ function detectLegacyVersion(
   if (schemaVersion === 5 || schemaVersion === '5.0') return '5.0';
   if (schemaVersion === 6 || schemaVersion === '6.0') return '6.0';
   if (schemaVersion === 7 || schemaVersion === '7.0') return '7.0';
+  if (schemaVersion === 8 || schemaVersion === '8.0') return '8.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0..V7.0 -> V8.0 (schemaVersion: "8.0").
+ * V1.0..V8.0 -> V9.0 (schemaVersion: "9.0").
  * Preserves every prior setting, reserve, proposal, stress history, bridge lane,
- * PoR snapshot, ledger entry, readiness report, policy ruleset, and benchmark history.
+ * PoR snapshot, ledger entry, readiness report, policy ruleset, benchmark history,
+ * and dual-value scenario.
  */
-export function migrateLegacyToV8(raw: unknown): {
+export function migrateLegacyToV9(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -376,6 +412,16 @@ export function migrateLegacyToV8(raw: unknown): {
       dualValue: isDualValueScenario(candidate.dualValue)
         ? candidate.dualValue
         : createDefaultDualValueScenario(),
+      chaosHistory:
+        Array.isArray(candidate.chaosHistory) &&
+        candidate.chaosHistory.every(isChaosHistoryEntry)
+          ? candidate.chaosHistory
+          : [],
+      epochSeals:
+        Array.isArray(candidate.epochSeals) &&
+        candidate.epochSeals.every(isEpochSealBundleV9)
+          ? candidate.epochSeals
+          : [],
       settings: migratedSettings,
     },
   };
@@ -394,7 +440,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV8(raw);
+    const migrated = migrateLegacyToV9(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -465,6 +511,18 @@ export function validateProtocolState(raw: unknown): {
   if (!isDualValueScenario(candidate.dualValue)) {
     return { valid: false, state: null, error: 'Invalid dualValue scenario.' };
   }
+  if (
+    !Array.isArray(candidate.chaosHistory) ||
+    !candidate.chaosHistory.every(isChaosHistoryEntry)
+  ) {
+    return { valid: false, state: null, error: 'Invalid chaosHistory array.' };
+  }
+  if (
+    !Array.isArray(candidate.epochSeals) ||
+    !candidate.epochSeals.every(isEpochSealBundleV9)
+  ) {
+    return { valid: false, state: null, error: 'Invalid epochSeals array.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -501,28 +559,29 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV8 = target.getItem(STORAGE_KEY);
-    if (rawV8) {
-      const parsedV8: unknown = JSON.parse(rawV8);
-      const check = validateProtocolState(parsedV8);
+    const rawV9 = target.getItem(STORAGE_KEY);
+    if (rawV9) {
+      const parsedV9: unknown = JSON.parse(rawV9);
+      const check = validateProtocolState(parsedV9);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V7),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V8),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V8.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V9.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V7),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V8),
       };
     }
 
-    // Chained migration priority: v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V8,
       STORAGE_KEY_V7,
       STORAGE_KEY_V6,
       STORAGE_KEY_V5,
@@ -535,9 +594,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV8(parsedLegacy);
+      const migrated = migrateLegacyToV9(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V7, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V8, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -557,7 +616,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V8.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V9.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -586,6 +645,7 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V8);
       target.removeItem(STORAGE_KEY_V7);
       target.removeItem(STORAGE_KEY_V6);
       target.removeItem(STORAGE_KEY_V5);
@@ -593,6 +653,7 @@ export function resetPersistedState(
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V8);
       target.removeItem(STORAGE_KEY_BACKUP_V7);
       target.removeItem(STORAGE_KEY_BACKUP_V6);
       target.removeItem(STORAGE_KEY_BACKUP_V5);

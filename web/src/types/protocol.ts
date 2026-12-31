@@ -2,6 +2,7 @@ import type { BridgeState } from '../lib/bridgeSim';
 import type { LedgerEntry } from '../lib/ledgerChain';
 import type { PolicyRuleset } from '../lib/policyEngine';
 import type { DualValueScenario } from '../lib/dualValue';
+import type { EpochSealBundleV9 } from '../lib/epochSeal';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
@@ -18,6 +19,8 @@ export type ModuleId =
   | 'policy'
   | 'schemas'
   | 'benchmarks'
+  | 'chaos'
+  | 'epochs'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -118,6 +121,16 @@ export interface BenchmarkHistoryEntry {
   suiteCount: number;
 }
 
+export interface ChaosHistoryEntry {
+  id: string;
+  runAt: string;
+  seed: number;
+  scenarioCount: number;
+  containedCount: number;
+  breachedCount: number;
+  reportDigest: string;
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -149,6 +162,10 @@ export interface ProtocolState {
   benchmarkHistory: BenchmarkHistoryEntry[];
   /** V8.0 Dual-Value (sPI / mPI) simulation scenario */
   dualValue: DualValueScenario;
+  /** V9.0 Saved Chaos Fault Lab drill history */
+  chaosHistory: ChaosHistoryEntry[];
+  /** V9.0 Chained Multi-Epoch Cryptographic Audit Seals */
+  epochSeals: EpochSealBundleV9[];
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

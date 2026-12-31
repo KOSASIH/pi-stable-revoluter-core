@@ -52,7 +52,7 @@ export function BenchmarkSuite({
     if (allowed) {
       setNotice({
         ok: true,
-        message: 'Benchmark summary recorded in local history (pistable_web_v8).',
+        message: 'Benchmark summary recorded in local history (pistable_web_v9).',
       });
     } else {
       setNotice({
@@ -149,7 +149,7 @@ export function BenchmarkSuite({
 
         {!report ? (
           <div className="px-6 py-10 text-center text-xs text-ink-muted">
-            Click &ldquo;{t(locale, 'runBenchmarksBtn')}&rdquo; to measure BigInt peg math, V8.0 dual-value liquidity-gap math, pistable-dual-value/8.0 schema validation, and SHA-256 ledger verification.
+            Click &ldquo;{t(locale, 'runBenchmarksBtn')}&rdquo; to measure BigInt peg math, V8.0 dual-value liquidity-gap math, pistable-dual-value/8.0 &amp; pistable-epoch-seal/9.0 schema validation, SHA-256 ledger verification, and the V9.0 Chaos Fault Lab drill.
           </div>
         ) : (
           <div className="overflow-x-auto">

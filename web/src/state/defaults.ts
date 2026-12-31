@@ -15,14 +15,16 @@ export const STORAGE_KEY_V4 = 'pistable_web_v4';
 export const STORAGE_KEY_V5 = 'pistable_web_v5';
 export const STORAGE_KEY_V6 = 'pistable_web_v6';
 export const STORAGE_KEY_V7 = 'pistable_web_v7';
+export const STORAGE_KEY_V8 = 'pistable_web_v8';
 export const STORAGE_KEY_BACKUP_V2 = 'pistable_web_backup_v2';
 export const STORAGE_KEY_BACKUP_V3 = 'pistable_web_backup_v3';
 export const STORAGE_KEY_BACKUP_V4 = 'pistable_web_backup_v4';
 export const STORAGE_KEY_BACKUP_V5 = 'pistable_web_backup_v5';
 export const STORAGE_KEY_BACKUP_V6 = 'pistable_web_backup_v6';
 export const STORAGE_KEY_BACKUP_V7 = 'pistable_web_backup_v7';
-export const STORAGE_KEY = 'pistable_web_v8';
-export const SCHEMA_VERSION = '8.0';
+export const STORAGE_KEY_BACKUP_V8 = 'pistable_web_backup_v8';
+export const STORAGE_KEY = 'pistable_web_v9';
+export const SCHEMA_VERSION = '9.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();
@@ -183,6 +185,8 @@ export function createDefaultState(nowMs = Date.now()): ProtocolState {
     policy: createDefaultPolicyRuleset(),
     benchmarkHistory: [],
     dualValue: createDefaultDualValueScenario(),
+    chaosHistory: [],
+    epochSeals: [],
     settings: {
       locale: 'en',
       currency: 'USD',

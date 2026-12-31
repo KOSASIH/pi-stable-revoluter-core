@@ -8,6 +8,7 @@ import {
   STORAGE_KEY_BACKUP_V5,
   STORAGE_KEY_BACKUP_V6,
   STORAGE_KEY_BACKUP_V7,
+  STORAGE_KEY_BACKUP_V8,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -15,6 +16,7 @@ import {
   STORAGE_KEY_V5,
   STORAGE_KEY_V6,
   STORAGE_KEY_V7,
+  STORAGE_KEY_V8,
   createDefaultState,
 } from './defaults';
 import {
@@ -38,19 +40,20 @@ class MemoryStorage {
   }
 }
 
-describe('pistable_web_v8 persistence', () => {
-  it('saves, loads, and resets V8.0 keys cleanly', () => {
+describe('pistable_web_v9 persistence', () => {
+  it('saves, loads, and resets V9.0 keys cleanly', () => {
     const storage = new MemoryStorage();
     const initial = createDefaultState(1_700_000_000_000);
     savePersistedState(initial, storage);
 
     const loaded = loadPersistedState(storage);
     expect(loaded.warning).toBeNull();
-    expect(loaded.state.schemaVersion).toBe('8.0');
+    expect(loaded.state.schemaVersion).toBe('9.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
 
     const reset = resetPersistedState(storage);
     expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY_V8)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V7)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V6)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V5)).toBeNull();
@@ -58,13 +61,14 @@ describe('pistable_web_v8 persistence', () => {
     expect(storage.getItem(STORAGE_KEY_V3)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V2)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V1)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V8)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V7)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V6)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V5)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V4)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V3)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V2)).toBeNull();
-    expect(reset.schemaVersion).toBe('8.0');
+    expect(reset.schemaVersion).toBe('9.0');
   });
 
   it('rejects incompatible future schema versions', () => {
@@ -73,7 +77,7 @@ describe('pistable_web_v8 persistence', () => {
 
     const fallback = loadPersistedState(storage);
     expect(fallback.warning).toContain('schemaVersion');
-    expect(fallback.state.schemaVersion).toBe('8.0');
+    expect(fallback.state.schemaVersion).toBe('9.0');
   });
 
   it('exports deterministic JSON bundles with SHA-256 digest and re-validates', async () => {

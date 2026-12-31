@@ -12,6 +12,8 @@ import {
   FileJson,
   FileSearch2,
   Gauge,
+  Zap,
+  KeyRound,
   ClipboardCheck,
   FileCheck2,
   Radio,
@@ -43,11 +45,14 @@ import { PolicyEngine } from './modules/PolicyEngine';
 import { DualValueSimulator } from './modules/DualValueSimulator';
 import { SchemaValidatorConsole } from './modules/SchemaValidatorConsole';
 import { BenchmarkSuite } from './modules/BenchmarkSuite';
+import { ChaosFaultLab } from './modules/ChaosFaultLab';
+import { EpochAuditSeal } from './modules/EpochAuditSeal';
 import { ReadinessGate } from './modules/ReadinessGate';
 import { ReleaseBundleVerifier } from './modules/ReleaseBundleVerifier';
 import { AI_DIRECT_SIGNING } from './lib/readinessGate';
 import type { PolicyRuleset } from './lib/policyEngine';
 import type { DualValueScenario } from './lib/dualValue';
+import type { EpochSealBundleV9 } from './lib/epochSeal';
 import type { BridgeState } from './lib/bridgeSim';
 import {
   appendBalancedLedgerEntry,
@@ -81,6 +86,7 @@ import {
 import { t } from './lib/i18n';
 import type {
   BenchmarkHistoryEntry,
+  ChaosHistoryEntry,
   DisplayCurrency,
   Locale,
   ModuleId,
@@ -217,6 +223,8 @@ export function App() {
     { id: 'policy', label: t(locale, 'navPolicy'), icon: FileJson },
     { id: 'schemas', label: t(locale, 'navSchemas'), icon: FileSearch2 },
     { id: 'benchmarks', label: t(locale, 'navBenchmarks'), icon: Gauge },
+    { id: 'chaos', label: t(locale, 'navChaos'), icon: Zap },
+    { id: 'epochs', label: t(locale, 'navEpochs'), icon: KeyRound },
     { id: 'readiness', label: t(locale, 'navReadiness'), icon: ClipboardCheck },
     { id: 'release', label: t(locale, 'navRelease'), icon: FileCheck2 },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
@@ -730,6 +738,36 @@ export function App() {
     );
   };
 
+  const handleSaveChaosRun = (entry: ChaosHistoryEntry): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'chaos_save',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          chaosHistory: [entry, ...prev.chaosHistory].slice(0, 25),
+        }));
+      },
+      recordBlockedEvent,
+    );
+  };
+
+  const handleSaveEpochSeal = (seal: EpochSealBundleV9): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'epoch_seal_save',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          epochSeals: [...prev.epochSeals, seal],
+        }));
+      },
+      recordBlockedEvent,
+    );
+  };
+
   const handleConfirmReset = () => {
     const allowed = runGuardedMutation(
       auditorReadOnly,
@@ -751,7 +789,7 @@ export function App() {
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v7.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v8.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -1010,10 +1048,10 @@ export function App() {
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV8Title')}
+                  {t(locale, 'migratedV9Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV8Body')}
+                  {t(locale, 'migratedV9Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1023,7 +1061,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV7')}
+                  {t(locale, 'downloadBackupV8')}
                 </button>
                 <button
                   type="button"
@@ -1114,6 +1152,25 @@ export function App() {
               onSaveBenchmark={handleSaveBenchmark}
             />
           )}
+          {activeModule === 'chaos' && (
+            <ChaosFaultLab
+              state={effectiveState}
+              ledgerEntries={activeLedgerEntries}
+              auditorReadOnly={auditorReadOnly}
+              onSaveChaosRun={handleSaveChaosRun}
+            />
+          )}
+          {activeModule === 'epochs' && (
+            <EpochAuditSeal
+              state={effectiveState}
+              ledgerEntries={activeLedgerEntries}
+              rpcConfig={rpcConfig}
+              simulationMode={!isLiveConnected || rpcConfig.simulationModeEnv}
+              aiDirectSigning={AI_DIRECT_SIGNING}
+              auditorReadOnly={auditorReadOnly}
+              onSaveEpochSeal={handleSaveEpochSeal}
+            />
+          )}
           {activeModule === 'readiness' && (
             <ReadinessGate
               state={effectiveState}
@@ -1159,9 +1216,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V8.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V9.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v8 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v9 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>

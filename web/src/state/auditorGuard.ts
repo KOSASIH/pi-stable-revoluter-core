@@ -15,7 +15,9 @@ export type MutatingActionType =
   | 'policy_update'
   | 'readiness_save'
   | 'dual_value_update'
-  | 'benchmark_save';
+  | 'benchmark_save'
+  | 'chaos_save'
+  | 'epoch_seal_save';
 
 export interface BlockedMutationEvent {
   id: string;

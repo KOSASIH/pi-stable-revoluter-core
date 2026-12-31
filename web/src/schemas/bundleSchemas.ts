@@ -6,7 +6,9 @@ export type SchemaFormatId =
   | 'pistable-policy/6.0'
   | 'pistable-policy-report/6.0'
   | 'pistable-benchmark-report/7.0'
-  | 'pistable-dual-value/8.0';
+  | 'pistable-dual-value/8.0'
+  | 'pistable-chaos-report/9.0'
+  | 'pistable-epoch-seal/9.0';
 
 export interface JsonSchemaNode {
   $schema?: string;
@@ -249,6 +251,101 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
       throttleStatus: { type: 'string', enum: ['OPEN', 'THROTTLED', 'RINGFENCED'] },
       generatedAt: { type: 'string', minLength: 10 },
       bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-chaos-report/9.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-chaos-report/9.0',
+    title: 'PiStable V9.0 Deterministic Chaos & Adversarial Fault Report',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'seed',
+      'pegUsdMicro',
+      'scenarioCount',
+      'containedCount',
+      'breachedCount',
+      'results',
+      'reportDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-chaos-report/9.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      seed: { type: 'integer', minimum: 0 },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      scenarioCount: { type: 'integer', minimum: 1 },
+      containedCount: { type: 'integer', minimum: 0 },
+      breachedCount: { type: 'integer', minimum: 0 },
+      results: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'seedUsed', 'verdict', 'invariantTriggered', 'traceHash'],
+          properties: {
+            id: { type: 'string', minLength: 1 },
+            seedUsed: { type: 'integer', minimum: 0 },
+            verdict: { type: 'string', enum: ['CONTAINED', 'BREACHED'] },
+            invariantTriggered: { type: 'string', minLength: 1 },
+            traceHash: { type: 'string', minLength: 8 },
+          },
+        },
+      },
+      reportDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-epoch-seal/9.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-epoch-seal/9.0',
+    title: 'PiStable V9.0 Multi-Epoch Cryptographic Audit Seal',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'epochIndex',
+      'prevEpochSealHash',
+      'chaosSeed',
+      'layers',
+      'masterMerkleRoot',
+      'sealHash',
+      'generatedAt',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-epoch-seal/9.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      epochIndex: { type: 'integer', minimum: 0 },
+      prevEpochSealHash: { type: 'string', minLength: 7 },
+      chaosSeed: { type: 'integer', minimum: 0 },
+      masterMerkleRoot: { type: 'string', minLength: 8 },
+      sealHash: { type: 'string', minLength: 8 },
+      generatedAt: { type: 'string', minLength: 10 },
+      layers: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['layer', 'schemaFormat', 'digest', 'leafHash'],
+          properties: {
+            layer: {
+              type: 'string',
+              enum: [
+                'v2_stress_report',
+                'v3_por_merkle',
+                'v4_ledger_head',
+                'v5_release_bundle',
+                'v6_policy_report',
+                'v7_benchmark_report',
+                'v8_dual_value_report',
+                'v9_chaos_drill',
+              ],
+            },
+            schemaFormat: { type: 'string', minLength: 1 },
+            digest: { type: 'string', minLength: 8 },
+            leafHash: { type: 'string', minLength: 8 },
+          },
+        },
+      },
     },
   },
 };

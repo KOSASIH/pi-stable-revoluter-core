@@ -17,6 +17,8 @@ import {
   exportDualValueBundleV8,
 } from '../lib/dualValue';
 import { runBenchmarkSuite } from '../lib/benchmarkEngine';
+import { runChaosFaultLab } from '../lib/chaosEngine';
+import { buildEpochSealFromDigests, GENESIS_EPOCH_PREV_HASH } from '../lib/epochSeal';
 import {
   DEFAULT_USD_TO_IDR_RATE,
   computeTotalReserveUsdMicro,
@@ -51,6 +53,31 @@ export function SchemaValidatorConsole({
     if (selectedFormat === 'pistable-benchmark-report/7.0') {
       const report = await runBenchmarkSuite({ state, ledgerEntries });
       setJsonText(JSON.stringify(report, null, 2));
+      return;
+    }
+    if (selectedFormat === 'pistable-chaos-report/9.0') {
+      const report = await runChaosFaultLab({ state, ledgerEntries, seed: 314159 });
+      setJsonText(JSON.stringify(report, null, 2));
+      return;
+    }
+    if (selectedFormat === 'pistable-epoch-seal/9.0') {
+      const h = 'a'.repeat(64);
+      const seal = await buildEpochSealFromDigests({
+        epochIndex: 0,
+        prevEpochSealHash: GENESIS_EPOCH_PREV_HASH,
+        chaosSeed: 314159,
+        digests: {
+          v2_stress_report: { schemaFormat: 'pistable-report/2.0', digest: h },
+          v3_por_merkle: { schemaFormat: 'pistable-por-bundle/3.0', digest: h },
+          v4_ledger_head: { schemaFormat: 'pistable-audit-ledger/4.0', digest: h },
+          v5_release_bundle: { schemaFormat: 'pistable-release-bundle/5.0', digest: h },
+          v6_policy_report: { schemaFormat: 'pistable-policy-report/6.0', digest: h },
+          v7_benchmark_report: { schemaFormat: 'pistable-benchmark-report/7.0', digest: h },
+          v8_dual_value_report: { schemaFormat: 'pistable-dual-value/8.0', digest: h },
+          v9_chaos_drill: { schemaFormat: 'pistable-chaos-report/9.0', digest: h },
+        },
+      });
+      setJsonText(JSON.stringify(seal, null, 2));
       return;
     }
     const metrics = computeDualValueMetrics({
@@ -168,7 +195,7 @@ export function SchemaValidatorConsole({
               htmlFor="schema-format-select"
               className="text-xs font-medium text-ink-muted"
             >
-              JSON Schema Format (Draft 2020-12 · 2.0–8.0)
+              JSON Schema Format (Draft 2020-12 · 2.0–9.0)
             </label>
             <select
               id="schema-format-select"

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V7,
+  STORAGE_KEY_BACKUP_V8,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -31,8 +31,8 @@ class MemoryStorage {
   }
 }
 
-describe('V5.0 -> V8.0 chained state migrations', () => {
-  it('migrates pistable_web_v4 into pistable_web_v8 preserving all prior fields and saving pistable_web_backup_v7', async () => {
+describe('V5.0 -> V9.0 chained state migrations', () => {
+  it('migrates pistable_web_v4 into pistable_web_v9 preserving all prior fields and saving pistable_web_backup_v8', async () => {
     const storage = new MemoryStorage();
     const base = createDefaultState(1_700_000_000_000);
     const ledger = await createSeedLedgerEntries();
@@ -72,14 +72,14 @@ describe('V5.0 -> V8.0 chained state migrations', () => {
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('4.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(loaded.state.schemaVersion).toBe('8.0');
+    expect(loaded.state.schemaVersion).toBe('9.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.currency).toBe('IDR');
     expect(loaded.state.settings.usdToIdrRate).toBe('16550');
     expect(loaded.state.porSnapshots).toHaveLength(1);
     expect(loaded.state.ledgerEntries).toHaveLength(ledger.length);
     expect(loaded.state.stressHistory).toHaveLength(1);
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V7)).toBe(rawV4);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V8)).toBe(rawV4);
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });
 
@@ -103,9 +103,9 @@ describe('V5.0 -> V8.0 chained state migrations', () => {
       const loaded = loadPersistedState(storage);
       expect(loaded.warning).toBeNull();
       expect(loaded.migratedFromVersion).toBe(item.expectedFrom);
-      expect(loaded.state.schemaVersion).toBe('8.0');
+      expect(loaded.state.schemaVersion).toBe('9.0');
       expect(loaded.state.settings.locale).toBe('id');
-      expect(storage.getItem(STORAGE_KEY_BACKUP_V7)).toBe(raw);
+      expect(storage.getItem(STORAGE_KEY_BACKUP_V8)).toBe(raw);
       expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
     }
   });
