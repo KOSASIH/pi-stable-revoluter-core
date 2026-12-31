@@ -25,6 +25,8 @@ export type ModuleId =
   | 'clearing'
   | 'zksolvency'
   | 'pqenvelope'
+  | 'prover'
+  | 'airgapdiff'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -148,6 +150,18 @@ export interface ZkProofSnapshotMeta {
   cryptoMode: 'SIM-NON-LIVE';
 }
 
+export interface InvariantRunMeta {
+  id: string;
+  runAt: string;
+  seed: number;
+  trialsPerProperty: number;
+  passedCount: number;
+  failedCount: number;
+  overallStatus: 'PASS' | 'FAIL';
+  reportDigest: string;
+  verificationMode: 'SIM-NON-LIVE';
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -187,6 +201,8 @@ export interface ProtocolState {
   clearing: ClearingState;
   /** V11.0 Saved Redacted ZK Solvency Proof Metadata (SIM-NON-LIVE) */
   zkSnapshots: ZkProofSnapshotMeta[];
+  /** V12.0 Saved Property-Based Invariant Prover Runs (SIM-NON-LIVE) */
+  invariantRuns: InvariantRunMeta[];
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

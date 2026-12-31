@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, dual-value scenarios, chaos drills, epoch seals, clearing batches, ZK snapshots, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v11 (plus legacy backups).',
+      'This clears all custom reserves, simulations, dual-value scenarios, chaos drills, epoch seals, clearing batches, ZK snapshots, invariant prover runs, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v12 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -192,10 +192,10 @@ const dictionary = {
       'Strictly separates closed-loop sPI (PEG_USD_MICRO = 314,159,000,000) from open-market mPI with pure BigInt liquidity-gap and redemption-throttle controls.',
     schemasTitle: 'Zero-Dependency JSON Schema Validator',
     schemasSubtitle:
-      'Validate PiStable export bundles (formats 2.0–11.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
+      'Validate PiStable export bundles (formats 2.0–12.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
     benchmarksTitle: 'Automated Performance Benchmark Suite',
     benchmarksSubtitle:
-      'Measure in-browser BigInt peg math, dual-value liquidity-gap math, schema validation (8.0–11.0), SHA-256 ledger verification, Chaos Fault Lab drills, multilateral netting, and ZK commitment batch verification.',
+      'Measure in-browser BigInt peg math, dual-value liquidity-gap math, schema validation (8.0–12.0), SHA-256 ledger verification, Chaos Fault Lab drills, multilateral netting, ZK commitment verification, invariant trials, and air-gapped snapshot diffing.',
     migratedV8Title: 'Migrated to pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, and benchmark history were preserved. Backup stored under pistable_web_backup_v7.',
@@ -213,7 +213,7 @@ const dictionary = {
     exportChaosReport: 'Export pistable-chaos-report/9.0',
     epochsTitle: 'Multi-Epoch Cryptographic Audit Seal',
     epochsSubtitle:
-      'Seals V2.0–V11.0 bundle digests into a canonical SHA-256 Merkle master root chained across epochs (prevEpochSealHash → genesis).',
+      'Seals V2.0–V12.0 bundle digests into a canonical SHA-256 Merkle master root chained across epochs (prevEpochSealHash → genesis).',
     generateEpochSealBtn: 'Seal New Epoch',
     exportEpochSeal: 'Export pistable-epoch-seal/9.0',
     migratedV9Title: 'Migrated to pistable_web_v9 (schemaVersion "9.0")',
@@ -245,6 +245,20 @@ const dictionary = {
     migratedV11Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, benchmark history, dual-value scenario, chaos traces, epoch seals, and clearing batches were preserved. Backup stored under pistable_web_backup_v10.',
     downloadBackupV10: 'Download V10 Backup',
+    navProver: 'Invariant Prover',
+    proverTitle: 'Property-Based Invariant Prover',
+    proverSubtitle:
+      'Deterministic Mulberry32 BigInt property checks (250 trials default) with binary counterexample shrinking and canonical SHA-256 witness hashes (SIM-NON-LIVE).',
+    runProverBtn: 'Run 5 Properties',
+    navAirGapDiff: 'Air-Gap Diff',
+    airGapTitle: 'Air-Gapped Snapshot Diff & Conflict Verifier',
+    airGapSubtitle:
+      'Strictly offline in-memory RFC 6901 JSON Pointer comparison with SHA-256 digest verification and silent history rewrite detection (2.0–12.0).',
+    exportInvariantBundle: 'Export pistable-invariant-bundle/12.0',
+    migratedV12Title: 'Migrated to pistable_web_v12 (schemaVersion "12.0")',
+    migratedV12Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, benchmark history, dual-value scenario, chaos traces, epoch seals, clearing batches, and ZK snapshots were preserved. Backup stored under pistable_web_backup_v11.',
+    downloadBackupV11: 'Download V11 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -350,7 +364,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, latihan chaos, segel epoch, batch kliring, snapshot ZK, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v11 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, latihan chaos, segel epoch, batch kliring, snapshot ZK, hasil prover invarian, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v12 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -437,10 +451,10 @@ const dictionary = {
       'Memisahkan secara ketat sPI tertutup (PEG_USD_MICRO = 314,159,000,000) dari mPI pasar terbuka dengan perhitungan celah likuiditas BigInt dan throttle penebusan.',
     schemasTitle: 'Validator Skema JSON Tanpa Dependensi',
     schemasSubtitle:
-      'Validasi bundel ekspor PiStable (format 2.0–11.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
+      'Validasi bundel ekspor PiStable (format 2.0–12.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
     benchmarksTitle: 'Suite Benchmark Performa Otomatis',
     benchmarksSubtitle:
-      'Ukur performa matematika peg BigInt, celah likuiditas dual-value, validasi skema (8.0–11.0), rantai SHA-256, latihan Chaos Fault Lab, netting multilateral, dan verifikasi batch komitmen ZK.',
+      'Ukur performa matematika peg BigInt, celah likuiditas dual-value, validasi skema (8.0–12.0), rantai SHA-256, latihan Chaos Fault Lab, netting multilateral, verifikasi ZK, uji invarian, dan diff snapshot offline.',
     migratedV8Title: 'Dimigrasi ke pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, dan riwayat benchmark dipertahankan. Cadangan disimpan di pistable_web_backup_v7.',
@@ -458,7 +472,7 @@ const dictionary = {
     exportChaosReport: 'Ekspor pistable-chaos-report/9.0',
     epochsTitle: 'Segel Audit Kriptografi Multi-Epoch',
     epochsSubtitle:
-      'Menyegel digest bundel V2.0–V11.0 ke akar Merkle master SHA-256 kanonik yang dirantai antar epoch (prevEpochSealHash → genesis).',
+      'Menyegel digest bundel V2.0–V12.0 ke akar Merkle master SHA-256 kanonik yang dirantai antar epoch (prevEpochSealHash → genesis).',
     generateEpochSealBtn: 'Segel Epoch Baru',
     exportEpochSeal: 'Ekspor pistable-epoch-seal/9.0',
     migratedV9Title: 'Dimigrasi ke pistable_web_v9 (schemaVersion "9.0")',
@@ -490,6 +504,20 @@ const dictionary = {
     migratedV11Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, riwayat benchmark, skenario dual-value, jejak chaos, segel epoch, dan batch kliring dipertahankan. Cadangan disimpan di pistable_web_backup_v10.',
     downloadBackupV10: 'Unduh Cadangan V10',
+    navProver: 'Prover Invarian',
+    proverTitle: 'Prover Invarian Berbasis Properti',
+    proverSubtitle:
+      'Pemeriksaan properti BigInt Mulberry32 deterministik (default 250 uji) dengan penyusutan counterexample biner dan hash saksi SHA-256 kanonik (SIM-NON-LIVE).',
+    runProverBtn: 'Jalankan 5 Properti',
+    navAirGapDiff: 'Diff Air-Gap',
+    airGapTitle: 'Verifikator Diff & Konflik Snapshot Offline',
+    airGapSubtitle:
+      'Perbandingan JSON Pointer RFC 6901 di memori secara offline penuh dengan verifikasi digest SHA-256 dan deteksi penulisan ulang riwayat (2.0–12.0).',
+    exportInvariantBundle: 'Ekspor pistable-invariant-bundle/12.0',
+    migratedV12Title: 'Dimigrasi ke pistable_web_v12 (schemaVersion "12.0")',
+    migratedV12Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, riwayat benchmark, skenario dual-value, jejak chaos, segel epoch, batch kliring, dan snapshot ZK dipertahankan. Cadangan disimpan di pistable_web_backup_v11.',
+    downloadBackupV11: 'Unduh Cadangan V11',
   },
 } as const;
 

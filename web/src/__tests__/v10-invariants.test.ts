@@ -15,7 +15,7 @@ import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
 import { runGuardedMutation } from '../state/auditorGuard';
 import {
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V10,
+  STORAGE_KEY_BACKUP_V11,
   STORAGE_KEY_V1,
   STORAGE_KEY_V8,
   STORAGE_KEY_V9,
@@ -77,9 +77,9 @@ describe('V10.0 Invariants — Migration, Multilateral Netting, Atomic DvP, ISO 
     storage.setItem(STORAGE_KEY_V9, rawV9);
 
     const loaded = loadPersistedState();
-    expect(loaded.state.schemaVersion).toBe('11.0');
+    expect(loaded.state.schemaVersion).toBe('12.0');
     expect(loaded.migratedFromVersion).toBe('9.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBe(rawV9);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBe(rawV9);
     expect(loaded.state.chaosHistory).toHaveLength(1);
     expect(loaded.state.settings.usdToIdrRate).toBe('16500');
     expect(loaded.state.clearing.batches).toEqual([]);
@@ -92,7 +92,7 @@ describe('V10.0 Invariants — Migration, Multilateral Netting, Atomic DvP, ISO 
       JSON.stringify({ ...base, schemaVersion: '8.0' }),
     );
     const fromV8 = loadPersistedState();
-    expect(fromV8.state.schemaVersion).toBe('11.0');
+    expect(fromV8.state.schemaVersion).toBe('12.0');
     expect(fromV8.migratedFromVersion).toBe('8.0');
 
     storage.clear();
@@ -111,7 +111,7 @@ describe('V10.0 Invariants — Migration, Multilateral Netting, Atomic DvP, ISO 
       }),
     );
     const fromV1 = loadPersistedState();
-    expect(fromV1.state.schemaVersion).toBe('11.0');
+    expect(fromV1.state.schemaVersion).toBe('12.0');
     expect(fromV1.migratedFromVersion).toBe('1.0');
   });
 
@@ -274,7 +274,7 @@ describe('V10.0 Invariants — Migration, Multilateral Netting, Atomic DvP, ISO 
     // Non-auditor reset clears V10 storage & backup cleanly
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
     const reset = resetPersistedState();
-    expect(reset.schemaVersion).toBe('11.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBeNull();
+    expect(reset.schemaVersion).toBe('12.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBeNull();
   });
 });

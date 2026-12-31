@@ -17,6 +17,8 @@ import {
   Building2,
   EyeOff,
   Fingerprint,
+  FlaskConical,
+  GitCompare,
   ClipboardCheck,
   FileCheck2,
   Radio,
@@ -53,6 +55,8 @@ import { EpochAuditSeal } from './modules/EpochAuditSeal';
 import { InstitutionalClearingHub } from './modules/InstitutionalClearingHub';
 import { ZkSolvencyStudio } from './modules/ZkSolvencyStudio';
 import { QuantumEnvelopeConsole } from './modules/QuantumEnvelopeConsole';
+import { InvariantProverStudio } from './modules/InvariantProverStudio';
+import { AirGapDiffConsole } from './modules/AirGapDiffConsole';
 import { ReadinessGate } from './modules/ReadinessGate';
 import { ReleaseBundleVerifier } from './modules/ReleaseBundleVerifier';
 import { AI_DIRECT_SIGNING } from './lib/readinessGate';
@@ -95,6 +99,7 @@ import type {
   BenchmarkHistoryEntry,
   ChaosHistoryEntry,
   DisplayCurrency,
+  InvariantRunMeta,
   Locale,
   ModuleId,
   ProtocolState,
@@ -236,6 +241,8 @@ export function App() {
     { id: 'clearing', label: t(locale, 'navClearing'), icon: Building2 },
     { id: 'zksolvency', label: t(locale, 'navZkSolvency'), icon: EyeOff },
     { id: 'pqenvelope', label: t(locale, 'navPqEnvelope'), icon: Fingerprint },
+    { id: 'prover', label: t(locale, 'navProver'), icon: FlaskConical },
+    { id: 'airgapdiff', label: t(locale, 'navAirGapDiff'), icon: GitCompare },
     { id: 'readiness', label: t(locale, 'navReadiness'), icon: ClipboardCheck },
     { id: 'release', label: t(locale, 'navRelease'), icon: FileCheck2 },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
@@ -820,6 +827,21 @@ export function App() {
     );
   };
 
+  const handleSaveInvariantRun = (meta: InvariantRunMeta): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'invariant_run_save',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          invariantRuns: [meta, ...prev.invariantRuns].slice(0, 25),
+        }));
+      },
+      recordBlockedEvent,
+    );
+  };
+
   const handleConfirmReset = () => {
     const allowed = runGuardedMutation(
       auditorReadOnly,
@@ -841,7 +863,7 @@ export function App() {
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v10.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v11.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -1100,10 +1122,10 @@ export function App() {
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV11Title')}
+                  {t(locale, 'migratedV12Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV11Body')}
+                  {t(locale, 'migratedV12Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1113,7 +1135,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV10')}
+                  {t(locale, 'downloadBackupV11')}
                 </button>
                 <button
                   type="button"
@@ -1243,6 +1265,19 @@ export function App() {
               auditorReadOnly={auditorReadOnly}
             />
           )}
+          {activeModule === 'prover' && (
+            <InvariantProverStudio
+              state={effectiveState}
+              auditorReadOnly={auditorReadOnly}
+              onSaveInvariantRun={handleSaveInvariantRun}
+            />
+          )}
+          {activeModule === 'airgapdiff' && (
+            <AirGapDiffConsole
+              state={effectiveState}
+              auditorReadOnly={auditorReadOnly}
+            />
+          )}
           {activeModule === 'readiness' && (
             <ReadinessGate
               state={effectiveState}
@@ -1288,9 +1323,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V11.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V12.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v11 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v12 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>

@@ -10,6 +10,7 @@ import type {
   SettingsState,
   StressHistoryEntry,
   ZkProofSnapshotMeta,
+  InvariantRunMeta,
 } from '../types/protocol';
 import {
   SCHEMA_VERSION,
@@ -23,6 +24,7 @@ import {
   STORAGE_KEY_BACKUP_V8,
   STORAGE_KEY_BACKUP_V9,
   STORAGE_KEY_BACKUP_V10,
+  STORAGE_KEY_BACKUP_V11,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -33,6 +35,7 @@ import {
   STORAGE_KEY_V8,
   STORAGE_KEY_V9,
   STORAGE_KEY_V10,
+  STORAGE_KEY_V11,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
@@ -61,7 +64,8 @@ export type LegacySchemaVersion =
   | '7.0'
   | '8.0'
   | '9.0'
-  | '10.0';
+  | '10.0'
+  | '11.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -259,6 +263,22 @@ function isZkProofSnapshotMeta(value: unknown): value is ZkProofSnapshotMeta {
   );
 }
 
+function isInvariantRunMeta(value: unknown): value is InvariantRunMeta {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.runAt === 'string' &&
+    typeof r.seed === 'number' &&
+    typeof r.trialsPerProperty === 'number' &&
+    typeof r.passedCount === 'number' &&
+    typeof r.failedCount === 'number' &&
+    (r.overallStatus === 'PASS' || r.overallStatus === 'FAIL') &&
+    typeof r.reportDigest === 'string' &&
+    r.verificationMode === 'SIM-NON-LIVE'
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -319,7 +339,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/8.0' ||
       envelope.format === 'pistable-report/9.0' ||
       envelope.format === 'pistable-report/10.0' ||
-      envelope.format === 'pistable-report/11.0') &&
+      envelope.format === 'pistable-report/11.0' ||
+      envelope.format === 'pistable-report/12.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -341,17 +362,18 @@ function detectLegacyVersion(
   if (schemaVersion === 8 || schemaVersion === '8.0') return '8.0';
   if (schemaVersion === 9 || schemaVersion === '9.0') return '9.0';
   if (schemaVersion === 10 || schemaVersion === '10.0') return '10.0';
+  if (schemaVersion === 11 || schemaVersion === '11.0') return '11.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0..V10.0 -> V11.0 (schemaVersion: "11.0").
+ * V1.0..V11.0 -> V12.0 (schemaVersion: "12.0").
  * Preserves every prior setting, reserve, proposal, stress history, bridge lane,
  * PoR snapshot, ledger entry, readiness report, policy ruleset, benchmark history,
- * dual-value scenario, chaos drill trace, epoch audit seal, and clearing batch.
+ * dual-value scenario, chaos drill trace, epoch audit seal, clearing batch, and ZK snapshot.
  */
-export function migrateLegacyToV11(raw: unknown): {
+export function migrateLegacyToV12(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -472,12 +494,18 @@ export function migrateLegacyToV11(raw: unknown): {
         candidate.zkSnapshots.every(isZkProofSnapshotMeta)
           ? candidate.zkSnapshots
           : [],
+      invariantRuns:
+        Array.isArray(candidate.invariantRuns) &&
+        candidate.invariantRuns.every(isInvariantRunMeta)
+          ? candidate.invariantRuns
+          : [],
       settings: migratedSettings,
     },
   };
 }
 
-export const migrateLegacyToV10 = migrateLegacyToV11;
+export const migrateLegacyToV11 = migrateLegacyToV12;
+export const migrateLegacyToV10 = migrateLegacyToV12;
 
 export function validateProtocolState(raw: unknown): {
   valid: boolean;
@@ -492,7 +520,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV11(raw);
+    const migrated = migrateLegacyToV12(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -584,6 +612,12 @@ export function validateProtocolState(raw: unknown): {
   ) {
     return { valid: false, state: null, error: 'Invalid zkSnapshots array.' };
   }
+  if (
+    !Array.isArray(candidate.invariantRuns) ||
+    !candidate.invariantRuns.every(isInvariantRunMeta)
+  ) {
+    return { valid: false, state: null, error: 'Invalid invariantRuns array.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -620,28 +654,29 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV11 = target.getItem(STORAGE_KEY);
-    if (rawV11) {
-      const parsedV11: unknown = JSON.parse(rawV11);
-      const check = validateProtocolState(parsedV11);
+    const rawV12 = target.getItem(STORAGE_KEY);
+    if (rawV12) {
+      const parsedV12: unknown = JSON.parse(rawV12);
+      const check = validateProtocolState(parsedV12);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V10),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V11),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V11.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V12.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V10),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V11),
       };
     }
 
-    // Chained migration priority: v10 -> v9 -> v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v11 -> v10 -> v9 -> v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V11,
       STORAGE_KEY_V10,
       STORAGE_KEY_V9,
       STORAGE_KEY_V8,
@@ -657,9 +692,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV11(parsedLegacy);
+      const migrated = migrateLegacyToV12(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V10, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V11, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -679,7 +714,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V11.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V12.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -708,6 +743,7 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V11);
       target.removeItem(STORAGE_KEY_V10);
       target.removeItem(STORAGE_KEY_V9);
       target.removeItem(STORAGE_KEY_V8);
@@ -718,6 +754,7 @@ export function resetPersistedState(
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V11);
       target.removeItem(STORAGE_KEY_BACKUP_V10);
       target.removeItem(STORAGE_KEY_BACKUP_V9);
       target.removeItem(STORAGE_KEY_BACKUP_V8);

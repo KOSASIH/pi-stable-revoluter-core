@@ -10,7 +10,8 @@ export type SchemaFormatId =
   | 'pistable-chaos-report/9.0'
   | 'pistable-epoch-seal/9.0'
   | 'pistable-clearing-bundle/10.0'
-  | 'pistable-zk-pq-bundle/11.0';
+  | 'pistable-zk-pq-bundle/11.0'
+  | 'pistable-invariant-bundle/12.0';
 
 export interface JsonSchemaNode {
   $schema?: string;
@@ -342,6 +343,7 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
                 'v9_chaos_drill',
                 'v10_clearing_bundle',
                 'v11_zk_pq_bundle',
+                'v12_invariant_bundle',
               ],
             },
             schemaFormat: { type: 'string', minLength: 1 },
@@ -570,6 +572,85 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
       bundleDigest: { type: 'string', minLength: 8 },
     },
   },
+  'pistable-invariant-bundle/12.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-invariant-bundle/12.0',
+    title: 'PiStable V12.0 Property-Based Invariant Prover Evidence Pack',
+    type: 'object',
+    required: [
+      'format',
+      'verificationMode',
+      'environmentLabel',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'latestEpochSealHash',
+      'proverReport',
+      'generatedAt',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-invariant-bundle/12.0' },
+      verificationMode: { type: 'string', const: 'SIM-NON-LIVE' },
+      environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      latestEpochSealHash: { type: 'string', minLength: 7 },
+      proverReport: {
+        type: 'object',
+        required: [
+          'verificationMode',
+          'environmentLabel',
+          'aiDirectSigning',
+          'pegUsdMicro',
+          'seed',
+          'trialsPerProperty',
+          'totalProperties',
+          'passedCount',
+          'failedCount',
+          'overallStatus',
+          'properties',
+          'reportDigest',
+        ],
+        properties: {
+          verificationMode: { type: 'string', const: 'SIM-NON-LIVE' },
+          environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+          aiDirectSigning: { type: 'boolean', const: false },
+          pegUsdMicro: { type: 'string', const: '314159000000' },
+          seed: { type: 'integer', minimum: 0 },
+          trialsPerProperty: { type: 'integer', minimum: 1 },
+          totalProperties: { type: 'integer', minimum: 1 },
+          passedCount: { type: 'integer', minimum: 0 },
+          failedCount: { type: 'integer', minimum: 0 },
+          overallStatus: { type: 'string', enum: ['PASS', 'FAIL'] },
+          properties: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['id', 'label', 'trialsExecuted', 'status'],
+              properties: {
+                id: {
+                  type: 'string',
+                  enum: [
+                    'PEG_CONVERSION_ROUNDTRIP',
+                    'BRIDGE_GLOBAL_CONSERVATION',
+                    'LEDGER_ZERO_DRIFT_BALANCE',
+                    'NETTING_ZERO_SUM_CLOSURE',
+                    'DUAL_VALUE_RINGFENCE_SAFETY',
+                  ],
+                },
+                label: { type: 'string', minLength: 1 },
+                trialsExecuted: { type: 'integer', minimum: 1 },
+                status: { type: 'string', enum: ['PASS', 'FAIL'] },
+              },
+            },
+          },
+          reportDigest: { type: 'string', minLength: 8 },
+        },
+      },
+      generatedAt: { type: 'string', minLength: 10 },
+      bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
 };
 
 export const SUPPORTED_SCHEMA_FORMATS = Object.keys(
@@ -683,7 +764,7 @@ function validateNode(
 
 /**
  * Zero-dependency Draft 2020-12 compatible JSON Schema validator returning
- * RFC 6901 JSON Pointer error paths across formats 2.0 through 11.0.
+ * RFC 6901 JSON Pointer error paths across formats 2.0 through 12.0.
  */
 export function validateBundleAgainstSchema(
   raw: unknown,

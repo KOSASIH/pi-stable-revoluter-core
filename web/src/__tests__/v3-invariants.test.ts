@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V10,
+  STORAGE_KEY_BACKUP_V11,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   createDefaultState,
@@ -33,7 +33,7 @@ class MemoryStorage {
   }
 }
 
-describe('V3.0 -> V11.0 state migration invariants', () => {
+describe('V3.0 -> V12.0 state migration invariants', () => {
   it('migrates pistable_web_v2 cleanly to current schemaVersion and saves backup', () => {
     const storage = new MemoryStorage();
     const base = createDefaultState(1_700_000_000_000);
@@ -64,11 +64,11 @@ describe('V3.0 -> V11.0 state migration invariants', () => {
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('2.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(loaded.state.schemaVersion).toBe('11.0');
+    expect(loaded.state.schemaVersion).toBe('12.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('16500');
     expect(loaded.state.stressHistory).toHaveLength(1);
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBe(rawV2);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBe(rawV2);
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });
 
@@ -88,7 +88,7 @@ describe('V3.0 -> V11.0 state migration invariants', () => {
 
     const loaded = loadPersistedState(storage);
     expect(loaded.migratedFromVersion).toBe('1.0');
-    expect(loaded.state.schemaVersion).toBe('11.0');
+    expect(loaded.state.schemaVersion).toBe('12.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('15900');
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();

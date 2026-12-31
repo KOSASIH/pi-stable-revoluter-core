@@ -19,7 +19,8 @@ export type MutatingActionType =
   | 'chaos_save'
   | 'epoch_seal_save'
   | 'clearing_commit'
-  | 'zk_snapshot_save';
+  | 'zk_snapshot_save'
+  | 'invariant_run_save';
 
 export interface BlockedMutationEvent {
   id: string;

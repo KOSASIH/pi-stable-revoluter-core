@@ -17,7 +17,7 @@ import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
 import { runGuardedMutation } from '../state/auditorGuard';
 import {
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V10,
+  STORAGE_KEY_BACKUP_V11,
   STORAGE_KEY_V1,
   STORAGE_KEY_V9,
   STORAGE_KEY_V10,
@@ -103,8 +103,8 @@ describe('V11.0 Invariants — Migration, Redacted ZK Solvency, Hybrid PQ Envelo
     const loaded = loadPersistedState();
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('10.0');
-    expect(loaded.state.schemaVersion).toBe('11.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBe(rawV10);
+    expect(loaded.state.schemaVersion).toBe('12.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBe(rawV10);
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('16500');
     expect(loaded.state.readinessReports).toHaveLength(1);
@@ -120,7 +120,7 @@ describe('V11.0 Invariants — Migration, Redacted ZK Solvency, Hybrid PQ Envelo
       JSON.stringify({ ...base, schemaVersion: '9.0' }),
     );
     const fromV9 = loadPersistedState();
-    expect(fromV9.state.schemaVersion).toBe('11.0');
+    expect(fromV9.state.schemaVersion).toBe('12.0');
     expect(fromV9.migratedFromVersion).toBe('9.0');
 
     storage.clear();
@@ -139,7 +139,7 @@ describe('V11.0 Invariants — Migration, Redacted ZK Solvency, Hybrid PQ Envelo
       }),
     );
     const fromV1 = loadPersistedState();
-    expect(fromV1.state.schemaVersion).toBe('11.0');
+    expect(fromV1.state.schemaVersion).toBe('12.0');
     expect(fromV1.migratedFromVersion).toBe('1.0');
   });
 
@@ -284,9 +284,9 @@ describe('V11.0 Invariants — Migration, Redacted ZK Solvency, Hybrid PQ Envelo
 
     // Non-auditor reset clears V11 storage and V10 backup cleanly
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
-    storage.setItem(STORAGE_KEY_BACKUP_V10, '{}');
+    storage.setItem(STORAGE_KEY_BACKUP_V11, '{}');
     const reset = resetPersistedState();
-    expect(reset.schemaVersion).toBe('11.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBeNull();
+    expect(reset.schemaVersion).toBe('12.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBeNull();
   });
 });

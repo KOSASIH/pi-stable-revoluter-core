@@ -11,6 +11,10 @@ import {
   generateZkSolvencyProof,
   verifyRedactedSolvencyProof,
 } from './zkPqEngine';
+import {
+  diffAuditSnapshots,
+  runInvariantProverSuite,
+} from './invariantProver';
 import { verifyLedgerChain, type LedgerEntry } from './ledgerChain';
 import {
   MICRO_SCALE,
@@ -298,6 +302,40 @@ export async function runBenchmarkSuite(input: {
     benchmarks.push({
       id: 'zk_pq_bundle_schema_validate',
       label: 'Schema Validation: pistable-zk-pq-bundle/11.0',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 11. Property-Based Invariant Prover Trials (V12.0, SIM-NON-LIVE)
+  {
+    const iterations = 1;
+    const t0 = nowMs();
+    await runInvariantProverSuite({ seed: 314159, trialsPerProperty: 100 });
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'invariant_prover_trials',
+      label: 'Property-Based Invariant Prover (5×100 trials, V12.0)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 12. Air-Gapped Snapshot Diffing (V12.0, SIM-NON-LIVE)
+  {
+    const snapA = { schemaVersion: '12.0', pegUsdMicro: '314159000000', epochSeals: [{ epochIndex: 0 }] };
+    const snapB = { schemaVersion: '12.0', pegUsdMicro: '314159000000', epochSeals: [{ epochIndex: 0 }, { epochIndex: 1 }] };
+    const iterations = 25;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      await diffAuditSnapshots(snapA, snapB);
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'airgap_snapshot_diff',
+      label: 'Air-Gapped Structural Snapshot Diff (V12.0)',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),

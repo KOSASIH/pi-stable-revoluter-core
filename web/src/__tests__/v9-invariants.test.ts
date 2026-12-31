@@ -18,7 +18,7 @@ import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
 import { runGuardedMutation } from '../state/auditorGuard';
 import {
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V10,
+  STORAGE_KEY_BACKUP_V11,
   STORAGE_KEY_V1,
   STORAGE_KEY_V7,
   STORAGE_KEY_V8,
@@ -103,9 +103,9 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
     storage.setItem(STORAGE_KEY_V8, rawV8);
 
     const loaded = loadPersistedState();
-    expect(loaded.state.schemaVersion).toBe('11.0');
+    expect(loaded.state.schemaVersion).toBe('12.0');
     expect(loaded.migratedFromVersion).toBe('8.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBe(rawV8);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBe(rawV8);
     expect(loaded.state.readinessReports).toHaveLength(1);
     expect(loaded.state.benchmarkHistory).toHaveLength(1);
     expect(loaded.state.dualValue.marketMpiUsdMicro).toBe('2500000');
@@ -121,7 +121,7 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
       JSON.stringify({ ...base, schemaVersion: '7.0' }),
     );
     const fromV7 = loadPersistedState();
-    expect(fromV7.state.schemaVersion).toBe('11.0');
+    expect(fromV7.state.schemaVersion).toBe('12.0');
     expect(fromV7.migratedFromVersion).toBe('7.0');
 
     storage.clear();
@@ -140,7 +140,7 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
       }),
     );
     const fromV1 = loadPersistedState();
-    expect(fromV1.state.schemaVersion).toBe('11.0');
+    expect(fromV1.state.schemaVersion).toBe('12.0');
     expect(fromV1.migratedFromVersion).toBe('1.0');
   });
 
@@ -182,7 +182,7 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
     ).toBe(true);
   });
 
-  it('seals all 10 layers into deterministic Merkle roots, chains epochs, and pinpoints single-char tampers', async () => {
+  it('seals all 11 layers into deterministic Merkle roots, chains epochs, and pinpoints single-char tampers', async () => {
     const state = createDefaultState(1_735_000_000_000);
     const ledger = await createSeedLedgerEntries();
 
@@ -211,7 +211,7 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
 
     expect(epoch0A.masterMerkleRoot).toBe(epoch0B.masterMerkleRoot);
     expect(epoch0A.sealHash).toBe(epoch0B.sealHash);
-    expect(epoch0A.layers).toHaveLength(10);
+    expect(epoch0A.layers).toHaveLength(11);
     expect(
       validateBundleAgainstSchema(epoch0A, 'pistable-epoch-seal/9.0').valid,
     ).toBe(true);
@@ -315,7 +315,7 @@ describe('V9.0 Invariants — Migration, Mulberry32 Chaos Lab, Multi-Epoch Seal 
     // Non-auditor reset clears V9 storage and backup cleanly
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
     const reset = resetPersistedState();
-    expect(reset.schemaVersion).toBe('11.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V10)).toBeNull();
+    expect(reset.schemaVersion).toBe('12.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBeNull();
   });
 });
