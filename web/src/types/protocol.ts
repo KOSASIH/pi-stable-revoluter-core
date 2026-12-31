@@ -4,6 +4,7 @@ import type { PolicyRuleset } from '../lib/policyEngine';
 import type { DualValueScenario } from '../lib/dualValue';
 import type { EpochSealBundleV9 } from '../lib/epochSeal';
 import type { ClearingState } from '../lib/clearingEngine';
+import type { GlobalRoutingState } from '../lib/globalRoutingEngine';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
@@ -27,6 +28,8 @@ export type ModuleId =
   | 'pqenvelope'
   | 'prover'
   | 'airgapdiff'
+  | 'routing'
+  | 'jurisdictions'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -203,6 +206,8 @@ export interface ProtocolState {
   zkSnapshots: ZkProofSnapshotMeta[];
   /** V12.0 Saved Property-Based Invariant Prover Runs (SIM-NON-LIVE) */
   invariantRuns: InvariantRunMeta[];
+  /** V13.0 Sovereign FX Rates & Simulated Quote Locks (SIM-NON-LIVE) */
+  routing: GlobalRoutingState;
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

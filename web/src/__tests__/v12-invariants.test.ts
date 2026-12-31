@@ -14,7 +14,7 @@ import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
 import { runGuardedMutation } from '../state/auditorGuard';
 import {
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V11,
+  STORAGE_KEY_BACKUP_V12,
   STORAGE_KEY_V1,
   STORAGE_KEY_V10,
   STORAGE_KEY_V11,
@@ -104,8 +104,8 @@ describe('V12.0 Invariants — Migration, Property-Based Prover, Air-Gap Diff & 
     const loaded = loadPersistedState();
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('11.0');
-    expect(loaded.state.schemaVersion).toBe('12.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBe(rawV11);
+    expect(loaded.state.schemaVersion).toBe('13.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V12)).toBe(rawV11);
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('16500');
     expect(loaded.state.readinessReports).toHaveLength(1);
@@ -120,7 +120,7 @@ describe('V12.0 Invariants — Migration, Property-Based Prover, Air-Gap Diff & 
       JSON.stringify({ ...base, schemaVersion: '10.0' }),
     );
     const fromV10 = loadPersistedState();
-    expect(fromV10.state.schemaVersion).toBe('12.0');
+    expect(fromV10.state.schemaVersion).toBe('13.0');
     expect(fromV10.migratedFromVersion).toBe('10.0');
 
     storage.clear();
@@ -139,7 +139,7 @@ describe('V12.0 Invariants — Migration, Property-Based Prover, Air-Gap Diff & 
       }),
     );
     const fromV1 = loadPersistedState();
-    expect(fromV1.state.schemaVersion).toBe('12.0');
+    expect(fromV1.state.schemaVersion).toBe('13.0');
     expect(fromV1.migratedFromVersion).toBe('1.0');
   });
 
@@ -151,7 +151,7 @@ describe('V12.0 Invariants — Migration, Property-Based Prover, Air-Gap Diff & 
     expect(runA.verificationMode).toBe(VERIFICATION_MODE_SIM);
     expect(runA.aiDirectSigning).toBe(false);
     expect(runA.overallStatus).toBe('PASS');
-    expect(runA.passedCount).toBe(5);
+    expect(runA.passedCount).toBe(6);
     expect(runA.failedCount).toBe(0);
     expect(runA.reportDigest).toBe(runB.reportDigest);
     expect(runA).toEqual(runB);
@@ -290,9 +290,9 @@ describe('V12.0 Invariants — Migration, Property-Based Prover, Air-Gap Diff & 
     // Non-auditor reset clears V12 storage & V11 backup cleanly
     const state = createDefaultState(1_735_000_000_000);
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
-    storage.setItem(STORAGE_KEY_BACKUP_V11, '{}');
+    storage.setItem(STORAGE_KEY_BACKUP_V12, '{}');
     const reset = resetPersistedState();
-    expect(reset.schemaVersion).toBe('12.0');
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V11)).toBeNull();
+    expect(reset.schemaVersion).toBe('13.0');
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V12)).toBeNull();
   });
 });

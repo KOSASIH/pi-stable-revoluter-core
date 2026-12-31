@@ -10,6 +10,7 @@ import {
   type ParticipantId,
 } from './clearingEngine';
 import { computeDualValueMetrics } from './dualValue';
+import { computeCorridorWaterfallRoute } from './globalRoutingEngine';
 import {
   DEFAULT_USD_TO_IDR_RATE,
   MICRO_SCALE,
@@ -29,7 +30,8 @@ export type InvariantPropertyId =
   | 'BRIDGE_GLOBAL_CONSERVATION'
   | 'LEDGER_ZERO_DRIFT_BALANCE'
   | 'NETTING_ZERO_SUM_CLOSURE'
-  | 'DUAL_VALUE_RINGFENCE_SAFETY';
+  | 'DUAL_VALUE_RINGFENCE_SAFETY'
+  | 'CORRIDOR_WATERFALL_CONSERVATION';
 
 export interface CounterexampleWitness {
   propertyId: InvariantPropertyId;
@@ -439,6 +441,45 @@ export async function runInvariantProverSuite(input: {
     properties.push({
       id: 'DUAL_VALUE_RINGFENCE_SAFETY',
       label: 'Dual-Value Ringfence Safety (< 10,000 bps => RINGFENCED)',
+      trialsExecuted: counterexample ? counterexample.failingTrialIndex + 1 : trials,
+      status: counterexample ? 'FAIL' : 'PASS',
+      counterexample,
+    });
+  }
+
+  // 6. CORRIDOR_WATERFALL_CONSERVATION (V13.0)
+  {
+    let counterexample: CounterexampleWitness | null = null;
+    const currencies = ['USD', 'IDR', 'EUR', 'SGD'] as const;
+    for (let i = 0; i < trials; i += 1) {
+      const requestedUsd = BigInt(randInt(rng, 1, 650_000_000)) * MICRO_SCALE + BigInt(randInt(rng, 0, 999_999));
+      const targetCurrency = currencies[randInt(rng, 0, currencies.length - 1)];
+      const route = computeCorridorWaterfallRoute({
+        requestedUsdMicro: requestedUsd,
+        targetCurrency,
+      });
+      const alloc = toBigIntSafe(route.totalAllocatedUsdMicro);
+      const gap = toBigIntSafe(route.unallocatedGapUsdMicro);
+      const injectHere =
+        fault === 'CORRIDOR_WATERFALL_CONSERVATION' && i === Math.floor(trials / 3);
+      const drift = injectHere ? alloc + gap + 1_000n - requestedUsd : alloc + gap - requestedUsd;
+      if (drift !== 0n || !route.conservationVerified) {
+        const { shrunk, steps } = shrinkBigInt(1_000n, 1n, (d) => d !== 0n);
+        counterexample = await buildWitness({
+          propertyId: 'CORRIDOR_WATERFALL_CONSERVATION',
+          failingTrialIndex: i,
+          originalValue: drift.toString(),
+          shrunkValue: shrunk.toString(),
+          shrinkSteps: steps,
+          reason: 'Waterfall conservation violated: sum(tierAllocations) + unallocatedGap !== requestedAmountMicro.',
+          seed,
+        });
+        break;
+      }
+    }
+    properties.push({
+      id: 'CORRIDOR_WATERFALL_CONSERVATION',
+      label: 'Corridor Waterfall Conservation (alloc + gap === req)',
       trialsExecuted: counterexample ? counterexample.failingTrialIndex + 1 : trials,
       status: counterexample ? 'FAIL' : 'PASS',
       counterexample,

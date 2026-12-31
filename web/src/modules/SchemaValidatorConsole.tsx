@@ -26,6 +26,7 @@ import {
 import { buildEpochSealFromDigests, GENESIS_EPOCH_PREV_HASH } from '../lib/epochSeal';
 import { exportZkPqBundleV11 } from '../lib/zkPqEngine';
 import { exportInvariantBundleV12 } from '../lib/invariantProver';
+import { exportGlobalRoutingBundleV13 } from '../lib/globalRoutingEngine';
 import {
   DEFAULT_USD_TO_IDR_RATE,
   computeTotalReserveUsdMicro,
@@ -85,9 +86,19 @@ export function SchemaValidatorConsole({
           v10_clearing_bundle: { schemaFormat: 'pistable-clearing-bundle/10.0', digest: h },
           v11_zk_pq_bundle: { schemaFormat: 'pistable-zk-pq-bundle/11.0', digest: h },
           v12_invariant_bundle: { schemaFormat: 'pistable-invariant-bundle/12.0', digest: h },
+          v13_global_routing_bundle: { schemaFormat: 'pistable-global-routing-bundle/13.0', digest: h },
         },
       });
       setJsonText(JSON.stringify(seal, null, 2));
+      return;
+    }
+    if (selectedFormat === 'pistable-global-routing-bundle/13.0') {
+      const bundle = await exportGlobalRoutingBundleV13({
+        state,
+        latestEpochSealHash:
+          state.epochSeals[state.epochSeals.length - 1]?.sealHash ?? 'genesis',
+      });
+      setJsonText(JSON.stringify(bundle, null, 2));
       return;
     }
     if (selectedFormat === 'pistable-invariant-bundle/12.0') {
@@ -246,7 +257,7 @@ export function SchemaValidatorConsole({
               htmlFor="schema-format-select"
               className="text-xs font-medium text-ink-muted"
             >
-              JSON Schema Format (Draft 2020-12 · 2.0–12.0)
+              JSON Schema Format (Draft 2020-12 · 2.0–13.0)
             </label>
             <select
               id="schema-format-select"

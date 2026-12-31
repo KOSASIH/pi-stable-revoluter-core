@@ -25,6 +25,7 @@ import {
   STORAGE_KEY_BACKUP_V9,
   STORAGE_KEY_BACKUP_V10,
   STORAGE_KEY_BACKUP_V11,
+  STORAGE_KEY_BACKUP_V12,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -36,6 +37,7 @@ import {
   STORAGE_KEY_V9,
   STORAGE_KEY_V10,
   STORAGE_KEY_V11,
+  STORAGE_KEY_V12,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
@@ -53,6 +55,10 @@ import {
   createInitialClearingState,
   type ClearingState,
 } from '../lib/clearingEngine';
+import {
+  createInitialGlobalRoutingState,
+  type GlobalRoutingState,
+} from '../lib/globalRoutingEngine';
 
 export type LegacySchemaVersion =
   | '1.0'
@@ -65,7 +71,8 @@ export type LegacySchemaVersion =
   | '8.0'
   | '9.0'
   | '10.0'
-  | '11.0';
+  | '11.0'
+  | '12.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -279,6 +286,22 @@ function isInvariantRunMeta(value: unknown): value is InvariantRunMeta {
   );
 }
 
+function isGlobalRoutingState(value: unknown): value is GlobalRoutingState {
+  if (!value || typeof value !== 'object') return false;
+  const g = value as Record<string, unknown>;
+  if (!g.fxRatesPerUsdMicro || typeof g.fxRatesPerUsdMicro !== 'object') {
+    return false;
+  }
+  const rates = g.fxRatesPerUsdMicro as Record<string, unknown>;
+  return (
+    isIntString(rates.USD) &&
+    isIntString(rates.IDR) &&
+    isIntString(rates.EUR) &&
+    isIntString(rates.SGD) &&
+    Array.isArray(g.quoteLocks)
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -340,7 +363,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/9.0' ||
       envelope.format === 'pistable-report/10.0' ||
       envelope.format === 'pistable-report/11.0' ||
-      envelope.format === 'pistable-report/12.0') &&
+      envelope.format === 'pistable-report/12.0' ||
+      envelope.format === 'pistable-report/13.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -363,17 +387,19 @@ function detectLegacyVersion(
   if (schemaVersion === 9 || schemaVersion === '9.0') return '9.0';
   if (schemaVersion === 10 || schemaVersion === '10.0') return '10.0';
   if (schemaVersion === 11 || schemaVersion === '11.0') return '11.0';
+  if (schemaVersion === 12 || schemaVersion === '12.0') return '12.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0..V11.0 -> V12.0 (schemaVersion: "12.0").
+ * V1.0..V12.0 -> V13.0 (schemaVersion: "13.0").
  * Preserves every prior setting, reserve, proposal, stress history, bridge lane,
  * PoR snapshot, ledger entry, readiness report, policy ruleset, benchmark history,
- * dual-value scenario, chaos drill trace, epoch audit seal, clearing batch, and ZK snapshot.
+ * dual-value scenario, chaos drill trace, epoch audit seal, clearing batch,
+ * ZK snapshot, and invariant prover run.
  */
-export function migrateLegacyToV12(raw: unknown): {
+export function migrateLegacyToV13(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -499,13 +525,17 @@ export function migrateLegacyToV12(raw: unknown): {
         candidate.invariantRuns.every(isInvariantRunMeta)
           ? candidate.invariantRuns
           : [],
+      routing: isGlobalRoutingState(candidate.routing)
+        ? candidate.routing
+        : createInitialGlobalRoutingState(),
       settings: migratedSettings,
     },
   };
 }
 
-export const migrateLegacyToV11 = migrateLegacyToV12;
-export const migrateLegacyToV10 = migrateLegacyToV12;
+export const migrateLegacyToV12 = migrateLegacyToV13;
+export const migrateLegacyToV11 = migrateLegacyToV13;
+export const migrateLegacyToV10 = migrateLegacyToV13;
 
 export function validateProtocolState(raw: unknown): {
   valid: boolean;
@@ -520,7 +550,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV12(raw);
+    const migrated = migrateLegacyToV13(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -618,6 +648,9 @@ export function validateProtocolState(raw: unknown): {
   ) {
     return { valid: false, state: null, error: 'Invalid invariantRuns array.' };
   }
+  if (!isGlobalRoutingState(candidate.routing)) {
+    return { valid: false, state: null, error: 'Invalid routing state.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -654,28 +687,29 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV12 = target.getItem(STORAGE_KEY);
-    if (rawV12) {
-      const parsedV12: unknown = JSON.parse(rawV12);
-      const check = validateProtocolState(parsedV12);
+    const rawV13 = target.getItem(STORAGE_KEY);
+    if (rawV13) {
+      const parsedV13: unknown = JSON.parse(rawV13);
+      const check = validateProtocolState(parsedV13);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V11),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V12),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V12.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V13.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V11),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V12),
       };
     }
 
-    // Chained migration priority: v11 -> v10 -> v9 -> v8 -> v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v12 -> v11 -> ... -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V12,
       STORAGE_KEY_V11,
       STORAGE_KEY_V10,
       STORAGE_KEY_V9,
@@ -692,9 +726,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV12(parsedLegacy);
+      const migrated = migrateLegacyToV13(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V11, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V12, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -714,7 +748,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V12.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V13.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -743,6 +777,7 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V12);
       target.removeItem(STORAGE_KEY_V11);
       target.removeItem(STORAGE_KEY_V10);
       target.removeItem(STORAGE_KEY_V9);
@@ -754,6 +789,7 @@ export function resetPersistedState(
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V12);
       target.removeItem(STORAGE_KEY_BACKUP_V11);
       target.removeItem(STORAGE_KEY_BACKUP_V10);
       target.removeItem(STORAGE_KEY_BACKUP_V9);

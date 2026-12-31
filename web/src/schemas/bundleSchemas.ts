@@ -11,7 +11,8 @@ export type SchemaFormatId =
   | 'pistable-epoch-seal/9.0'
   | 'pistable-clearing-bundle/10.0'
   | 'pistable-zk-pq-bundle/11.0'
-  | 'pistable-invariant-bundle/12.0';
+  | 'pistable-invariant-bundle/12.0'
+  | 'pistable-global-routing-bundle/13.0';
 
 export interface JsonSchemaNode {
   $schema?: string;
@@ -344,6 +345,7 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
                 'v10_clearing_bundle',
                 'v11_zk_pq_bundle',
                 'v12_invariant_bundle',
+                'v13_global_routing_bundle',
               ],
             },
             schemaFormat: { type: 'string', minLength: 1 },
@@ -636,6 +638,7 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
                     'LEDGER_ZERO_DRIFT_BALANCE',
                     'NETTING_ZERO_SUM_CLOSURE',
                     'DUAL_VALUE_RINGFENCE_SAFETY',
+                    'CORRIDOR_WATERFALL_CONSERVATION',
                   ],
                 },
                 label: { type: 'string', minLength: 1 },
@@ -645,6 +648,125 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
             },
           },
           reportDigest: { type: 'string', minLength: 8 },
+        },
+      },
+      generatedAt: { type: 'string', minLength: 10 },
+      bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-global-routing-bundle/13.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-global-routing-bundle/13.0',
+    title: 'PiStable V13.0 Multi-Currency Sovereign FX & Rulepack Matrix Pack',
+    type: 'object',
+    required: [
+      'format',
+      'settlementEnv',
+      'environmentLabel',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'usdToIdrRate',
+      'latestEpochSealHash',
+      'waterfallRoute',
+      'quoteLock',
+      'jurisdictionMatrix',
+      'generatedAt',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-global-routing-bundle/13.0' },
+      settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+      environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      usdToIdrRate: { type: 'string', pattern: '^\\d+$' },
+      latestEpochSealHash: { type: 'string', minLength: 7 },
+      waterfallRoute: {
+        type: 'object',
+        required: [
+          'settlementEnv',
+          'targetCurrency',
+          'fxRatePerUsdMicro',
+          'requestedUsdMicro',
+          'requestedTargetMicro',
+          'totalAllocatedUsdMicro',
+          'totalAllocatedTargetMicro',
+          'unallocatedGapUsdMicro',
+          'unallocatedGapTargetMicro',
+          'totalFeeUsdMicro',
+          'blendedFeeBps',
+          'conservationVerified',
+          'allocations',
+        ],
+        properties: {
+          settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+          targetCurrency: { type: 'string', enum: ['USD', 'IDR', 'EUR', 'SGD'] },
+          fxRatePerUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          requestedUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          totalAllocatedUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          unallocatedGapUsdMicro: { type: 'string', pattern: '^\\d+$' },
+          conservationVerified: { type: 'boolean', const: true },
+          allocations: { type: 'array', items: { type: 'object' } },
+        },
+      },
+      quoteLock: {
+        type: 'object',
+        required: [
+          'quoteId',
+          'settlementEnv',
+          'targetCurrency',
+          'requestedUsdMicro',
+          'allocatedUsdMicro',
+          'unallocatedGapUsdMicro',
+          'expectedTargetMicro',
+          'fxRatePerUsdMicro',
+          'ttlSeconds',
+          'createdAt',
+          'expiresAtMs',
+          'initialStatus',
+          'quoteDigest',
+        ],
+        properties: {
+          quoteId: { type: 'string', minLength: 1 },
+          settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+          targetCurrency: { type: 'string', enum: ['USD', 'IDR', 'EUR', 'SGD'] },
+          ttlSeconds: { type: 'integer', minimum: 5 },
+          initialStatus: {
+            type: 'string',
+            enum: ['LOCKED', 'EXPIRED', 'REJECTED_INSUFFICIENT_DEPTH'],
+          },
+          quoteDigest: { type: 'string', minLength: 8 },
+        },
+      },
+      jurisdictionMatrix: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: [
+            'jurisdictionId',
+            'title',
+            'disclaimer',
+            'settlementEnv',
+            'overallStatus',
+            'checks',
+          ],
+          properties: {
+            jurisdictionId: {
+              type: 'string',
+              enum: [
+                'ID-SANDBOX-REVIEW',
+                'SG-MAS-MODEL',
+                'EU-MICA-MODEL',
+                'GLOBAL-AUDIT-MODEL',
+              ],
+            },
+            settlementEnv: { type: 'string', const: 'SIM-NON-LIVE' },
+            overallStatus: {
+              type: 'string',
+              enum: ['ALIGNED_IN_SIMULATION', 'ACTION_REQUIRED', 'BLOCKED'],
+            },
+            checks: { type: 'array', items: { type: 'object' } },
+          },
         },
       },
       generatedAt: { type: 'string', minLength: 10 },
@@ -764,7 +886,7 @@ function validateNode(
 
 /**
  * Zero-dependency Draft 2020-12 compatible JSON Schema validator returning
- * RFC 6901 JSON Pointer error paths across formats 2.0 through 12.0.
+ * RFC 6901 JSON Pointer error paths across formats 2.0 through 13.0.
  */
 export function validateBundleAgainstSchema(
   raw: unknown,

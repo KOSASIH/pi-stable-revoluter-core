@@ -8,6 +8,7 @@ import { createInitialBridgeState } from '../lib/bridgeSim';
 import { createDefaultPolicyRuleset } from '../lib/policyEngine';
 import { createDefaultDualValueScenario } from '../lib/dualValue';
 import { createInitialClearingState } from '../lib/clearingEngine';
+import { createInitialGlobalRoutingState } from '../lib/globalRoutingEngine';
 
 export const STORAGE_KEY_V1 = 'pistable_web_v1';
 export const STORAGE_KEY_V2 = 'pistable_web_v2';
@@ -20,6 +21,7 @@ export const STORAGE_KEY_V8 = 'pistable_web_v8';
 export const STORAGE_KEY_V9 = 'pistable_web_v9';
 export const STORAGE_KEY_V10 = 'pistable_web_v10';
 export const STORAGE_KEY_V11 = 'pistable_web_v11';
+export const STORAGE_KEY_V12 = 'pistable_web_v12';
 export const STORAGE_KEY_BACKUP_V2 = 'pistable_web_backup_v2';
 export const STORAGE_KEY_BACKUP_V3 = 'pistable_web_backup_v3';
 export const STORAGE_KEY_BACKUP_V4 = 'pistable_web_backup_v4';
@@ -30,8 +32,9 @@ export const STORAGE_KEY_BACKUP_V8 = 'pistable_web_backup_v8';
 export const STORAGE_KEY_BACKUP_V9 = 'pistable_web_backup_v9';
 export const STORAGE_KEY_BACKUP_V10 = 'pistable_web_backup_v10';
 export const STORAGE_KEY_BACKUP_V11 = 'pistable_web_backup_v11';
-export const STORAGE_KEY = 'pistable_web_v12';
-export const SCHEMA_VERSION = '12.0';
+export const STORAGE_KEY_BACKUP_V12 = 'pistable_web_backup_v12';
+export const STORAGE_KEY = 'pistable_web_v13';
+export const SCHEMA_VERSION = '13.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();
@@ -197,6 +200,7 @@ export function createDefaultState(nowMs = Date.now()): ProtocolState {
     clearing: createInitialClearingState(),
     zkSnapshots: [],
     invariantRuns: [],
+    routing: createInitialGlobalRoutingState(),
     settings: {
       locale: 'en',
       currency: 'USD',

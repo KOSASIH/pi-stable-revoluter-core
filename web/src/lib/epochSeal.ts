@@ -20,6 +20,7 @@ import { buildPistableReportV2, canonicalizeForJson, computeSha256Hex } from './
 import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
 import { exportZkPqBundleV11 } from './zkPqEngine';
 import { exportInvariantBundleV12 } from './invariantProver';
+import { exportGlobalRoutingBundleV13 } from './globalRoutingEngine';
 import type { LiveRpcConfig, ProtocolState } from '../types/protocol';
 
 export type EpochLayerKey =
@@ -33,7 +34,8 @@ export type EpochLayerKey =
   | 'v9_chaos_drill'
   | 'v10_clearing_bundle'
   | 'v11_zk_pq_bundle'
-  | 'v12_invariant_bundle';
+  | 'v12_invariant_bundle'
+  | 'v13_global_routing_bundle';
 
 export interface EpochSealLayer {
   layer: EpochLayerKey;
@@ -117,6 +119,7 @@ export async function buildEpochSealFromDigests(input: {
     'v10_clearing_bundle',
     'v11_zk_pq_bundle',
     'v12_invariant_bundle',
+    'v13_global_routing_bundle',
   ];
 
   const layers: EpochSealLayer[] = [];
@@ -298,6 +301,13 @@ export async function generateLiveEpochSealV9(input: {
     generatedAt: fixedTs,
   });
 
+  // 13.0 Multi-Currency Sovereign FX & Rulepack Matrix digest (SIM-NON-LIVE)
+  const globalRoutingBundle = await exportGlobalRoutingBundleV13({
+    state,
+    latestEpochSealHash: input.prevEpochSealHash,
+    generatedAt: fixedTs,
+  });
+
   return buildEpochSealFromDigests({
     epochIndex: input.epochIndex,
     prevEpochSealHash: input.prevEpochSealHash,
@@ -347,6 +357,10 @@ export async function generateLiveEpochSealV9(input: {
       v12_invariant_bundle: {
         schemaFormat: 'pistable-invariant-bundle/12.0',
         digest: invariantBundle.bundleDigest,
+      },
+      v13_global_routing_bundle: {
+        schemaFormat: 'pistable-global-routing-bundle/13.0',
+        digest: globalRoutingBundle.bundleDigest,
       },
     },
   });

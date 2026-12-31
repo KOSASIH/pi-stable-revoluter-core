@@ -34,6 +34,7 @@ const PROPERTY_OPTIONS: Array<{ value: '' | InvariantPropertyId; label: string }
   { value: 'LEDGER_ZERO_DRIFT_BALANCE', label: 'Inject fault: LEDGER_ZERO_DRIFT_BALANCE' },
   { value: 'NETTING_ZERO_SUM_CLOSURE', label: 'Inject fault: NETTING_ZERO_SUM_CLOSURE' },
   { value: 'DUAL_VALUE_RINGFENCE_SAFETY', label: 'Inject fault: DUAL_VALUE_RINGFENCE_SAFETY' },
+  { value: 'CORRIDOR_WATERFALL_CONSERVATION', label: 'Inject fault: CORRIDOR_WATERFALL_CONSERVATION' },
 ];
 
 export function InvariantProverStudio({
@@ -100,7 +101,7 @@ export function InvariantProverStudio({
     if (allowed) {
       setNotice({
         ok: true,
-        message: `Invariant prover run (seed ${report.seed}, ${report.overallStatus}) saved under pistable_web_v12.`,
+        message: `Invariant prover run (seed ${report.seed}, ${report.overallStatus}) saved under pistable_web_v13.`,
       });
     } else {
       setNotice({
@@ -298,7 +299,7 @@ export function InvariantProverStudio({
           <div className="flex items-center gap-2">
             <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-ink">
-              Property-Based Invariant Checks (5 Properties)
+              Property-Based Invariant Checks (6 Properties)
             </h2>
           </div>
           <span className="font-mono text-xs text-ink-muted">SIM-NON-LIVE</span>
@@ -306,7 +307,7 @@ export function InvariantProverStudio({
 
         {!report ? (
           <div className="px-6 py-10 text-center text-xs text-ink-muted">
-            Click &ldquo;{t(locale, 'runProverBtn')}&rdquo; to test all 5 BigInt invariants across{' '}
+            Click &ldquo;{t(locale, 'runProverBtn')}&rdquo; to test all 6 BigInt invariants across{' '}
             {trialsInput} seeded trials each.
           </div>
         ) : (

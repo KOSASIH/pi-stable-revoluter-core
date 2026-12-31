@@ -15,6 +15,10 @@ import {
   diffAuditSnapshots,
   runInvariantProverSuite,
 } from './invariantProver';
+import {
+  computeCorridorWaterfallRoute,
+  exportGlobalRoutingBundleV13,
+} from './globalRoutingEngine';
 import { verifyLedgerChain, type LedgerEntry } from './ledgerChain';
 import {
   MICRO_SCALE,
@@ -316,7 +320,7 @@ export async function runBenchmarkSuite(input: {
     const elapsed = Math.max(0.05, nowMs() - t0);
     benchmarks.push({
       id: 'invariant_prover_trials',
-      label: 'Property-Based Invariant Prover (5×100 trials, V12.0)',
+      label: 'Property-Based Invariant Prover (6×100 trials, V12/V13)',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),
@@ -336,6 +340,51 @@ export async function runBenchmarkSuite(input: {
     benchmarks.push({
       id: 'airgap_snapshot_diff',
       label: 'Air-Gapped Structural Snapshot Diff (V12.0)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 13. Multi-Corridor Waterfall Routing (V13.0, SIM-NON-LIVE)
+  {
+    const iterations = 1_500;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      computeCorridorWaterfallRoute({
+        requestedUsdMicro: BigInt(100_000_000 + i * 1_000) * MICRO_SCALE,
+        targetCurrency: i % 2 === 0 ? 'IDR' : 'EUR',
+      });
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'global_waterfall_routing',
+      label: 'Multi-Corridor Waterfall Routing (USD/IDR/EUR/SGD, V13.0)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 14. pistable-global-routing-bundle/13.0 Schema Validation (V13.0)
+  {
+    const sampleRouting = await exportGlobalRoutingBundleV13({
+      state,
+      latestEpochSealHash: 'genesis',
+      generatedAt: runAt,
+    });
+    const iterations = 1_000;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      validateBundleAgainstSchema(
+        sampleRouting,
+        'pistable-global-routing-bundle/13.0',
+      );
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'global_routing_schema_validate',
+      label: 'Schema Validation: pistable-global-routing-bundle/13.0',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),

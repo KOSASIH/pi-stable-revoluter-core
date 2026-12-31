@@ -19,6 +19,7 @@ import {
   Fingerprint,
   FlaskConical,
   GitCompare,
+  Globe2,
   ClipboardCheck,
   FileCheck2,
   Radio,
@@ -57,6 +58,8 @@ import { ZkSolvencyStudio } from './modules/ZkSolvencyStudio';
 import { QuantumEnvelopeConsole } from './modules/QuantumEnvelopeConsole';
 import { InvariantProverStudio } from './modules/InvariantProverStudio';
 import { AirGapDiffConsole } from './modules/AirGapDiffConsole';
+import { GlobalLiquidityRouter } from './modules/GlobalLiquidityRouter';
+import { JurisdictionRuleMatrix } from './modules/JurisdictionRuleMatrix';
 import { ReadinessGate } from './modules/ReadinessGate';
 import { ReleaseBundleVerifier } from './modules/ReleaseBundleVerifier';
 import { AI_DIRECT_SIGNING } from './lib/readinessGate';
@@ -64,6 +67,10 @@ import type { PolicyRuleset } from './lib/policyEngine';
 import type { DualValueScenario } from './lib/dualValue';
 import type { EpochSealBundleV9 } from './lib/epochSeal';
 import type { ClearingState } from './lib/clearingEngine';
+import type {
+  FxRateOverrides,
+  SimulatedQuoteLock,
+} from './lib/globalRoutingEngine';
 import type { BridgeState } from './lib/bridgeSim';
 import {
   appendBalancedLedgerEntry,
@@ -243,6 +250,8 @@ export function App() {
     { id: 'pqenvelope', label: t(locale, 'navPqEnvelope'), icon: Fingerprint },
     { id: 'prover', label: t(locale, 'navProver'), icon: FlaskConical },
     { id: 'airgapdiff', label: t(locale, 'navAirGapDiff'), icon: GitCompare },
+    { id: 'routing', label: t(locale, 'navRouting'), icon: Globe2 },
+    { id: 'jurisdictions', label: t(locale, 'navJurisdictions'), icon: Scale },
     { id: 'readiness', label: t(locale, 'navReadiness'), icon: ClipboardCheck },
     { id: 'release', label: t(locale, 'navRelease'), icon: FileCheck2 },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
@@ -842,6 +851,42 @@ export function App() {
     );
   };
 
+  const handleSaveQuoteLock = (lock: SimulatedQuoteLock): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'routing_quote_save',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          routing: {
+            ...prev.routing,
+            quoteLocks: [lock, ...prev.routing.quoteLocks].slice(0, 25),
+          },
+        }));
+      },
+      recordBlockedEvent,
+    );
+  };
+
+  const handleSaveFxOverrides = (nextRates: FxRateOverrides): boolean => {
+    return runGuardedMutation(
+      auditorReadOnly,
+      'fx_override_update',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          routing: {
+            ...prev.routing,
+            fxRatesPerUsdMicro: nextRates,
+          },
+        }));
+      },
+      recordBlockedEvent,
+    );
+  };
+
   const handleConfirmReset = () => {
     const allowed = runGuardedMutation(
       auditorReadOnly,
@@ -863,7 +908,7 @@ export function App() {
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v11.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v12.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -1122,10 +1167,10 @@ export function App() {
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV12Title')}
+                  {t(locale, 'migratedV13Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV12Body')}
+                  {t(locale, 'migratedV13Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1135,7 +1180,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV11')}
+                  {t(locale, 'downloadBackupV12')}
                 </button>
                 <button
                   type="button"
@@ -1278,6 +1323,20 @@ export function App() {
               auditorReadOnly={auditorReadOnly}
             />
           )}
+          {activeModule === 'routing' && (
+            <GlobalLiquidityRouter
+              state={effectiveState}
+              auditorReadOnly={auditorReadOnly}
+              onSaveQuoteLock={handleSaveQuoteLock}
+              onSaveFxOverrides={handleSaveFxOverrides}
+            />
+          )}
+          {activeModule === 'jurisdictions' && (
+            <JurisdictionRuleMatrix
+              state={effectiveState}
+              auditorReadOnly={auditorReadOnly}
+            />
+          )}
           {activeModule === 'readiness' && (
             <ReadinessGate
               state={effectiveState}
@@ -1323,9 +1382,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V12.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V13.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v12 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v13 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>
