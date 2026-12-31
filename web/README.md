@@ -1,51 +1,41 @@
-# PiStable Web Application (`web/`)
+# PiStable Web Application (`web/` — V2.0)
 
-Modular web interface and deterministic risk simulator for **PiStable (`KOSASIH/pi-stable-revoluter-core`)**, targeting the reference peg `1 Pi = $314,159 USD`.
+Modular V2.0 web interface, deterministic risk engine, and read-only Web3 inspector for **PiStable (`KOSASIH/pi-stable-revoluter-core`)**, targeting `1 Pi = $314,159.000000 USD` (`PEG_USD_MICRO = 314_159_000_000n`).
 
-This application is isolated strictly inside `web/` on feature branch `feat/web-app` so its Vite, React, TypeScript, and Tailwind CSS dependencies never conflict with the repository's root Hardhat/Truffle toolchain.
+All application code lives strictly inside `web/` on feature branch `feat/web-app`, with an isolated GitHub Actions workflow at `.github/workflows/web-ci.yml`.
+
+## What's New in V2.0
+
+1. **Backward-Compatible Migration (`pistable_web_v1` → `pistable_web_v2`)**:
+   - Auto-migrates existing V1.0 browser state to `schemaVersion: "2.0"` while preserving FX rate (`USD / IDR`), language (`EN / ID`), reserve basket edits, and governance proposals.
+   - Retains the pre-migration V1 backup JSON with one-click download and reset.
+2. **Read-Only Artifact ABI Loader (`scripts/sync-abi.mjs`)**:
+   - Run `npm run sync:abi` inside `web/` to extract `contractName`, `abi` (`view`/`pure` flagged with `isReadOnly: true`), and SHA-256 `bytecodeHash` from `../artifacts/contracts` (Hardhat) or `../build/contracts` (Truffle) in strict read-only mode.
+   - Writes normalized output strictly to `web/src/abi/manifest.json` and emits a clearly labeled `SIMULATED_MANIFEST` fallback when compiled artifacts are absent.
+3. **Live Read-Only RPC Inspector (`src/modules/RpcInspector.tsx`)**:
+   - Uses standard `fetch` JSON-RPC (`eth_chainId`, `eth_blockNumber`, `eth_call`) with a `4,000 ms` timeout.
+   - Blocks `eth_sendTransaction`, `eth_sendRawTransaction`, `personal_sign`, `eth_signTypedData_v4`, `eth_sign`, and `eth_signTransaction` client-side.
+   - Falls back cleanly to `SIMULATION / SANDBOX` mode whenever the endpoint is unreachable.
+4. **Deterministic Peg Stress-Test Matrix (`src/modules/StressMatrix.tsx`)**:
+   - Pure `BigInt` shock matrix (`-50%`, `-20%`, `0%`, `+20%`, `+50%` demand × reserve haircut tiers) computing mint/burn deltas, post-shock collateral ratios in basis points, and circuit-breaker triggers.
+   - Exports verifiable `pistable-report/2.0` JSON bundles with a canonical Web Crypto `SHA-256` digest.
 
 ## Safety Model
 
 - Defaults to **SIMULATION / SANDBOX** mode on first load.
 - **`AI_DIRECT_SIGNING = FALSE`**: No private keys, wallet signers, or state-changing transactions are requested, stored, or executed.
-- Live blockchain integration is strictly **read-only** (`view`/`pure` calls via `ethers` `JsonRpcProvider`).
 
-## Local Setup
+## Commands
 
 ```bash
 cd web
 cp .env.example .env.local
-npm install
-npm run dev
-```
-
-### Environment Variables (`web/.env.local`)
-
-| Variable | Description | Default |
-| --- | --- | --- |
-| `VITE_RPC_URL` | Read-only Ethereum RPC URL (e.g., `http://127.0.0.1:8545`) | Empty (simulation) |
-| `VITE_CHAIN_ID` | Expected chain ID (e.g., `1337` or `31337`) | Empty |
-| `VITE_PISTABLE_CONTRACT_ADDRESS` | Deployed `StableCoin` contract address | Empty |
-| `VITE_SIMULATION_MODE` | Keep `true` for sandbox defaults | `true` |
-
-## Testing & Production Build
-
-```bash
-cd web
+npm ci
+npm run sync:abi
 npm test
 npm run typecheck
 npm run build
 ```
-
-## Architecture
-
-- `src/lib/microMath.ts` — Deterministic `BigInt` micro-unit math (`10^6` precision, `PEG_USD_MICRO = 314_159_000_000n`).
-- `src/lib/i18n.ts` — Bilingual `EN / ID` dictionary and currency formatting helpers (`USD / IDR`, default `1 USD = 16,000 IDR`).
-- `src/lib/contractAbis.ts` — Read-only ABI definitions aligned with root `contracts/*.sol` without modifying any Solidity files.
-- `src/lib/rpcClient.ts` — Read-only `ethers` v6 RPC adapter for Ganache/Hardhat or custom endpoints.
-- `src/lib/snapshot.ts` — Deterministic canonical JSON export with SHA-256 digest.
-- `src/state/store.ts` — Namespaced `localStorage` persistence under `pistable_web_v1` with schema validation and one-click reset.
-- `src/components/` — Five protocol modules: Overview & Peg Monitor, Dynamic Pegging Simulator, Decentralized Reserve Console, Contract ABI Adapter, and Governance & Proposal Sandbox.
 
 ## Licensing
 

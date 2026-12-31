@@ -19,15 +19,15 @@ export function canonicalizeForJson(value: unknown): unknown {
 }
 
 export interface AuditSnapshotEnvelope {
-  format: 'pistable-audit-snapshot-v1';
+  format: 'pistable-audit-snapshot-v1' | 'pistable-report/2.0';
   aiDirectSigning: false;
   pegUsdMicro: string;
-  schemaVersion: number;
+  schemaVersion: string | number;
   sha256: string;
   payload: unknown;
 }
 
-async function computeSha256Hex(input: string): Promise<string> {
+export async function computeSha256Hex(input: string): Promise<string> {
   if (
     typeof globalThis.crypto !== 'undefined' &&
     globalThis.crypto.subtle &&
@@ -56,7 +56,7 @@ export async function buildDeterministicAuditJson(
   const sha256 = await computeSha256Hex(canonicalString);
 
   const envelope: AuditSnapshotEnvelope = {
-    format: 'pistable-audit-snapshot-v1',
+    format: 'pistable-report/2.0',
     aiDirectSigning: false,
     pegUsdMicro: PEG_USD_MICRO.toString(),
     schemaVersion: state.schemaVersion,
@@ -65,6 +65,37 @@ export async function buildDeterministicAuditJson(
   };
 
   return JSON.stringify(envelope, null, 2);
+}
+
+/**
+ * Build a verifiable pistable-report/2.0 JSON bundle for arbitrary stress/audit payloads.
+ */
+export async function buildPistableReportV2(
+  reportType: string,
+  payload: unknown,
+): Promise<{ json: string; sha256: string }> {
+  const canonicalPayload = canonicalizeForJson({
+    reportType,
+    aiDirectSigning: false,
+    pegUsdMicro: PEG_USD_MICRO.toString(),
+    data: payload,
+  });
+  const canonicalString = JSON.stringify(canonicalPayload);
+  const sha256 = await computeSha256Hex(canonicalString);
+
+  const envelope: AuditSnapshotEnvelope = {
+    format: 'pistable-report/2.0',
+    aiDirectSigning: false,
+    pegUsdMicro: PEG_USD_MICRO.toString(),
+    schemaVersion: '2.0',
+    sha256,
+    payload: canonicalPayload,
+  };
+
+  return {
+    json: JSON.stringify(envelope, null, 2),
+    sha256,
+  };
 }
 
 export function triggerJsonDownload(filename: string, contents: string): void {

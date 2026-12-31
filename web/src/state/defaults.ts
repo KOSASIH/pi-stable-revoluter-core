@@ -5,8 +5,9 @@ import {
   PEG_USD_MICRO,
 } from '../lib/microMath';
 
-export const STORAGE_KEY = 'pistable_web_v1';
-export const SCHEMA_VERSION = 1;
+export const STORAGE_KEY_V1 = 'pistable_web_v1';
+export const STORAGE_KEY = 'pistable_web_v2';
+export const SCHEMA_VERSION = '2.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();

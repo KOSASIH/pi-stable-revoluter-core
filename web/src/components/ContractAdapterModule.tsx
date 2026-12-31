@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Upload, Link2, Unlink } from 'lucide-react';
 import {
+  ACTIVE_ABI_MANIFEST,
   REPOSITORY_CONTRACTS,
   extractViewFunctions,
   type AbiEntry,
@@ -309,12 +310,22 @@ export function ContractAdapterModule({
         {/* View Functions Panel */}
         <section className="rounded-lg border border-line bg-surface p-5 lg:col-span-8">
           <div className="mb-4 border-b border-line pb-3">
-            <h2 className="text-base font-semibold text-ink">{activeLabel}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-ink">{activeLabel}</h2>
+              <span className="font-mono text-xs text-ink-subtle">
+                {ACTIVE_ABI_MANIFEST.manifestType}
+              </span>
+            </div>
             <p className="mt-0.5 text-xs text-ink-subtle">
               {customArtifact
                 ? 'Loaded from local JSON artifact'
                 : `${selectedRepoContract.summary} · Expected artifact: ${selectedRepoContract.artifactPath}`}
             </p>
+            {!customArtifact && (
+              <p className="mt-1 break-all font-mono text-[11px] text-ink-subtle">
+                bytecode SHA-256: {selectedRepoContract.bytecodeHash.slice(0, 24)}...
+              </p>
+            )}
           </div>
 
           <h3 className="mb-3 text-xs font-semibold text-ink-muted">

@@ -105,9 +105,25 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, proposals, and settings stored under pistable_web_v1.',
+      'This clears all custom reserves, simulations, proposals, and settings stored under pistable_web_v2 (and any legacy pistable_web_v1 backup).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
+    navStress: 'Stress Matrix',
+    navRpc: 'RPC Inspector',
+    stressTitle: 'Deterministic Peg Stress-Test Matrix',
+    stressSubtitle:
+      'Pure BigInt stress testing across -50% to +50% demand shocks and reserve haircut tiers with circuit-breaker checks.',
+    exportStressReport: 'Export pistable-report/2.0',
+    rpcTitle: 'Live Read-Only RPC Inspector',
+    rpcSubtitle:
+      'Standard JSON-RPC (eth_chainId, eth_blockNumber, eth_call) with 4,000 ms timeout and strict write-method blocking.',
+    rpcProbeBtn: 'Probe Endpoint',
+    rpcRunnerHeading: 'Allowed Read-Only Calls',
+    rpcBlockedHeading: 'Blocked Write & Signing Methods',
+    migratedBannerTitle: 'Migrated from pistable_web_v1 to pistable_web_v2',
+    migratedBannerBody:
+      'Your FX rate, language, reserves, and proposals were preserved under schemaVersion "2.0".',
+    downloadV1Backup: 'Download V1 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -213,9 +229,25 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, proposal, dan pengaturan khusus di bawah pistable_web_v1.',
+      'Tindakan ini menghapus semua cadangan, simulasi, proposal, dan pengaturan khusus di bawah pistable_web_v2 (serta cadangan lama pistable_web_v1).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
+    navStress: 'Matriks Stres',
+    navRpc: 'Inspektor RPC',
+    stressTitle: 'Matriks Uji Stres Peg Deterministik',
+    stressSubtitle:
+      'Uji stres BigInt murni pada guncangan permintaan -50% hingga +50% serta lapisan haircut cadangan dengan pemeriksaan circuit breaker.',
+    exportStressReport: 'Ekspor pistable-report/2.0',
+    rpcTitle: 'Inspektor RPC Read-Only Langsung',
+    rpcSubtitle:
+      'JSON-RPC standar (eth_chainId, eth_blockNumber, eth_call) dengan batas waktu 4.000 md dan pemblokiran ketat metode tulis.',
+    rpcProbeBtn: 'Uji Endpoint',
+    rpcRunnerHeading: 'Panggilan Read-Only yang Diizinkan',
+    rpcBlockedHeading: 'Metode Tulis & Tanda Tangan yang Diblokir',
+    migratedBannerTitle: 'Dimigrasi dari pistable_web_v1 ke pistable_web_v2',
+    migratedBannerBody:
+      'Kurs FX, bahasa, cadangan, dan proposal Anda dipertahankan di bawah schemaVersion "2.0".',
+    downloadV1Backup: 'Unduh Cadangan V1',
   },
 } as const;
 

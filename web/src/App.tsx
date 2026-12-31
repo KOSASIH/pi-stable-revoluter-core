@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   SlidersHorizontal,
+  Grid3X3,
   Landmark,
+  Radio,
   FileCode2,
   Vote,
   Settings,
@@ -18,6 +20,8 @@ import { ReserveConsoleModule } from './components/ReserveConsoleModule';
 import { ContractAdapterModule } from './components/ContractAdapterModule';
 import { GovernanceModule } from './components/GovernanceModule';
 import { SettingsModal } from './components/SettingsModal';
+import { RpcInspector } from './modules/RpcInspector';
+import { StressMatrix } from './modules/StressMatrix';
 import {
   loadPersistedState,
   resetPersistedState,
@@ -48,6 +52,12 @@ export function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(
     initialLoad.warning,
   );
+  const [v1BackupJson, setV1BackupJson] = useState<string | null>(
+    initialLoad.v1BackupJson,
+  );
+  const [showMigrationBanner, setShowMigrationBanner] = useState<boolean>(
+    initialLoad.migratedFromV1,
+  );
   const [activeModule, setActiveModule] = useState<ModuleId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -68,7 +78,9 @@ export function App() {
   }> = [
     { id: 'overview', label: t(locale, 'navOverview'), icon: Activity },
     { id: 'simulator', label: t(locale, 'navSimulator'), icon: SlidersHorizontal },
+    { id: 'stress', label: t(locale, 'navStress'), icon: Grid3X3 },
     { id: 'reserves', label: t(locale, 'navReserves'), icon: Landmark },
+    { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
     { id: 'contracts', label: t(locale, 'navContracts'), icon: FileCode2 },
     { id: 'governance', label: t(locale, 'navGovernance'), icon: Vote },
   ];
@@ -247,7 +259,14 @@ export function App() {
     const clean = resetPersistedState();
     setState(clean);
     setStorageWarning(null);
+    setV1BackupJson(null);
+    setShowMigrationBanner(false);
     setResetOpen(false);
+  };
+
+  const handleDownloadV1Backup = () => {
+    if (!v1BackupJson) return;
+    triggerJsonDownload('pistable-web-v1-backup.json', v1BackupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -446,6 +465,36 @@ export function App() {
             isLiveConnected={isLiveConnected}
           />
 
+          {showMigrationBanner && v1BackupJson && (
+            <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-semibold text-ink">
+                  {t(locale, 'migratedBannerTitle')}
+                </p>
+                <p className="text-ink-muted">
+                  {t(locale, 'migratedBannerBody')}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadV1Backup}
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t(locale, 'downloadV1Backup')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowMigrationBanner(false)}
+                  className="rounded px-2 py-1 text-ink-muted hover:text-ink whitespace-nowrap"
+                >
+                  {t(locale, 'close')}
+                </button>
+              </div>
+            </div>
+          )}
+
           {storageWarning && (
             <div className="rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-xs text-ink">
               {storageWarning}
@@ -461,12 +510,20 @@ export function App() {
               onApplySimulation={handleApplySimulation}
             />
           )}
+          {activeModule === 'stress' && <StressMatrix state={state} />}
           {activeModule === 'reserves' && (
             <ReserveConsoleModule
               state={state}
               onAddReserve={handleAddReserve}
               onRemoveReserve={handleRemoveReserve}
               onUpdateLimit={handleUpdateLimit}
+            />
+          )}
+          {activeModule === 'rpc' && (
+            <RpcInspector
+              locale={locale}
+              rpcConfig={rpcConfig}
+              onStatusChange={setIsLiveConnected}
             />
           )}
           {activeModule === 'contracts' && (
@@ -491,9 +548,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V2.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v1 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v2 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>

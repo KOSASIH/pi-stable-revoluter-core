@@ -3,7 +3,9 @@ export type DisplayCurrency = 'USD' | 'IDR';
 export type ModuleId =
   | 'overview'
   | 'simulator'
+  | 'stress'
   | 'reserves'
+  | 'rpc'
   | 'contracts'
   | 'governance';
 
@@ -68,7 +70,7 @@ export interface SettingsState {
 }
 
 export interface ProtocolState {
-  schemaVersion: number;
+  schemaVersion: string | number;
   updatedAt: string;
   /** Circulating PiStable supply in micro-Pi (10^6) */
   circulatingSupplyPiMicro: string;
