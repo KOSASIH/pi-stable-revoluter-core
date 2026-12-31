@@ -18,6 +18,7 @@ import { exportPolicyReportV6 } from './policyEngine';
 import { buildReleaseBundleV5 } from './readinessGate';
 import { buildPistableReportV2, canonicalizeForJson, computeSha256Hex } from './snapshot';
 import { validateBundleAgainstSchema } from '../schemas/bundleSchemas';
+import { exportZkPqBundleV11 } from './zkPqEngine';
 import type { LiveRpcConfig, ProtocolState } from '../types/protocol';
 
 export type EpochLayerKey =
@@ -29,7 +30,8 @@ export type EpochLayerKey =
   | 'v7_benchmark_report'
   | 'v8_dual_value_report'
   | 'v9_chaos_drill'
-  | 'v10_clearing_bundle';
+  | 'v10_clearing_bundle'
+  | 'v11_zk_pq_bundle';
 
 export interface EpochSealLayer {
   layer: EpochLayerKey;
@@ -111,6 +113,7 @@ export async function buildEpochSealFromDigests(input: {
     'v8_dual_value_report',
     'v9_chaos_drill',
     'v10_clearing_bundle',
+    'v11_zk_pq_bundle',
   ];
 
   const layers: EpochSealLayer[] = [];
@@ -276,6 +279,14 @@ export async function generateLiveEpochSealV9(input: {
     generatedAt: fixedTs,
   });
 
+  // 11.0 Redacted ZK Solvency & Post-Quantum Hybrid Envelope digest (SIM-NON-LIVE)
+  const zkPqBundle = await exportZkPqBundleV11({
+    state,
+    seed: input.chaosSeed,
+    latestEpochSealHash: input.prevEpochSealHash,
+    generatedAt: fixedTs,
+  });
+
   return buildEpochSealFromDigests({
     epochIndex: input.epochIndex,
     prevEpochSealHash: input.prevEpochSealHash,
@@ -317,6 +328,10 @@ export async function generateLiveEpochSealV9(input: {
       v10_clearing_bundle: {
         schemaFormat: 'pistable-clearing-bundle/10.0',
         digest: clearingBundle.bundleDigest,
+      },
+      v11_zk_pq_bundle: {
+        schemaFormat: 'pistable-zk-pq-bundle/11.0',
+        digest: zkPqBundle.bundleDigest,
       },
     },
   });

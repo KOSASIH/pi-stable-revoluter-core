@@ -6,6 +6,11 @@ import {
   executeAtomicDvpBatch,
   exportClearingBundleV10,
 } from './clearingEngine';
+import {
+  exportZkPqBundleV11,
+  generateZkSolvencyProof,
+  verifyRedactedSolvencyProof,
+} from './zkPqEngine';
 import { verifyLedgerChain, type LedgerEntry } from './ledgerChain';
 import {
   MICRO_SCALE,
@@ -249,6 +254,50 @@ export async function runBenchmarkSuite(input: {
     benchmarks.push({
       id: 'clearing_bundle_schema_validate',
       label: 'Schema Validation: pistable-clearing-bundle/10.0',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 9. ZK Solvency Commitment Batch Verification (V11.0, SIM-NON-LIVE)
+  {
+    const { publicProof, witnesses } = await generateZkSolvencyProof({
+      state,
+      seed: 314159,
+    });
+    const iterations = 10;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      await verifyRedactedSolvencyProof(publicProof, witnesses);
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'zk_commitment_batch_verify',
+      label: 'ZK Commitment Batch Verify (V11.0 SIM-NON-LIVE)',
+      iterations,
+      durationMs: round2(elapsed),
+      opsPerSec: Math.round((iterations / elapsed) * 1000),
+    });
+  }
+
+  // 10. pistable-zk-pq-bundle/11.0 Schema Validation (V11.0)
+  {
+    const sampleZkPq = await exportZkPqBundleV11({
+      state,
+      seed: 314159,
+      latestEpochSealHash: 'genesis',
+      generatedAt: runAt,
+    });
+    const iterations = 1_000;
+    const t0 = nowMs();
+    for (let i = 0; i < iterations; i += 1) {
+      validateBundleAgainstSchema(sampleZkPq, 'pistable-zk-pq-bundle/11.0');
+    }
+    const elapsed = Math.max(0.05, nowMs() - t0);
+    benchmarks.push({
+      id: 'zk_pq_bundle_schema_validate',
+      label: 'Schema Validation: pistable-zk-pq-bundle/11.0',
       iterations,
       durationMs: round2(elapsed),
       opsPerSec: Math.round((iterations / elapsed) * 1000),

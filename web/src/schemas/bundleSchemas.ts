@@ -9,7 +9,8 @@ export type SchemaFormatId =
   | 'pistable-dual-value/8.0'
   | 'pistable-chaos-report/9.0'
   | 'pistable-epoch-seal/9.0'
-  | 'pistable-clearing-bundle/10.0';
+  | 'pistable-clearing-bundle/10.0'
+  | 'pistable-zk-pq-bundle/11.0';
 
 export interface JsonSchemaNode {
   $schema?: string;
@@ -340,6 +341,7 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
                 'v8_dual_value_report',
                 'v9_chaos_drill',
                 'v10_clearing_bundle',
+                'v11_zk_pq_bundle',
               ],
             },
             schemaFormat: { type: 'string', minLength: 1 },
@@ -431,6 +433,137 @@ export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
             currency: { type: 'string', enum: ['USD', 'IDR'] },
             messageHash: { type: 'string', minLength: 8 },
           },
+        },
+      },
+      generatedAt: { type: 'string', minLength: 10 },
+      bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-zk-pq-bundle/11.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-zk-pq-bundle/11.0',
+    title: 'PiStable V11.0 ZK Solvency & Post-Quantum Hybrid Envelope Pack',
+    type: 'object',
+    required: [
+      'format',
+      'cryptoMode',
+      'environmentLabel',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'usdToIdrRate',
+      'latestEpochSealHash',
+      'zkProof',
+      'pqEnvelope',
+      'generatedAt',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-zk-pq-bundle/11.0' },
+      cryptoMode: { type: 'string', const: 'SIM-NON-LIVE' },
+      environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', const: '314159000000' },
+      usdToIdrRate: { type: 'string', pattern: '^\\d+$' },
+      latestEpochSealHash: { type: 'string', minLength: 7 },
+      zkProof: {
+        type: 'object',
+        required: [
+          'cryptoMode',
+          'environmentLabel',
+          'aiDirectSigning',
+          'pegUsdMicro',
+          'seed',
+          'totalVerifiedReserveMicro',
+          'totalLiabilityMicro',
+          'coverageRatioBps',
+          'solvent',
+          'allNonNegative',
+          'redactedCount',
+          'commitments',
+          'commitmentMerkleRoot',
+          'proofDigest',
+        ],
+        properties: {
+          cryptoMode: { type: 'string', const: 'SIM-NON-LIVE' },
+          environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+          aiDirectSigning: { type: 'boolean', const: false },
+          pegUsdMicro: { type: 'string', const: '314159000000' },
+          seed: { type: 'integer', minimum: 0 },
+          totalVerifiedReserveMicro: { type: 'string', pattern: '^\\d+$' },
+          totalLiabilityMicro: { type: 'string', pattern: '^\\d+$' },
+          coverageRatioBps: { type: 'string', pattern: '^\\d+$' },
+          solvent: { type: 'boolean' },
+          allNonNegative: { type: 'boolean' },
+          redactedCount: { type: 'integer', minimum: 0 },
+          commitments: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: [
+                'refId',
+                'bucketType',
+                'label',
+                'commitment',
+                'nonNegativeProven',
+              ],
+              properties: {
+                refId: { type: 'string', minLength: 1 },
+                bucketType: { type: 'string', enum: ['liability', 'reserve'] },
+                label: { type: 'string', minLength: 1 },
+                commitment: { type: 'string', minLength: 8 },
+                nonNegativeProven: { type: 'boolean' },
+              },
+            },
+          },
+          commitmentMerkleRoot: { type: 'string', minLength: 8 },
+          proofDigest: { type: 'string', minLength: 8 },
+        },
+      },
+      pqEnvelope: {
+        type: 'object',
+        required: [
+          'cryptoMode',
+          'environmentLabel',
+          'aiDirectSigning',
+          'keyEpochId',
+          'agilityPolicy',
+          'payloadSha256',
+          'legs',
+          'envelopeDigest',
+          'createdAt',
+        ],
+        properties: {
+          cryptoMode: { type: 'string', const: 'SIM-NON-LIVE' },
+          environmentLabel: { type: 'string', const: 'SIMULATION / SANDBOX' },
+          aiDirectSigning: { type: 'boolean', const: false },
+          keyEpochId: { type: 'string', minLength: 1 },
+          agilityPolicy: { type: 'string', const: 'REQUIRE_BOTH_LEGS' },
+          payloadSha256: { type: 'string', minLength: 8 },
+          legs: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: [
+                'algorithm',
+                'legType',
+                'keyId',
+                'signatureSimHex',
+                'status',
+              ],
+              properties: {
+                algorithm: { type: 'string', enum: ['Ed25519', 'ML-DSA-65'] },
+                legType: {
+                  type: 'string',
+                  enum: ['classical', 'post_quantum_lattice'],
+                },
+                keyId: { type: 'string', minLength: 1 },
+                signatureSimHex: { type: 'string', minLength: 8 },
+                status: { type: 'string', const: 'SIM_SIGNED' },
+              },
+            },
+          },
+          envelopeDigest: { type: 'string', minLength: 8 },
+          createdAt: { type: 'string', minLength: 10 },
         },
       },
       generatedAt: { type: 'string', minLength: 10 },
@@ -550,7 +683,7 @@ function validateNode(
 
 /**
  * Zero-dependency Draft 2020-12 compatible JSON Schema validator returning
- * RFC 6901 JSON Pointer error paths across formats 2.0 through 8.0.
+ * RFC 6901 JSON Pointer error paths across formats 2.0 through 11.0.
  */
 export function validateBundleAgainstSchema(
   raw: unknown,

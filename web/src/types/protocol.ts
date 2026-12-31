@@ -23,6 +23,8 @@ export type ModuleId =
   | 'chaos'
   | 'epochs'
   | 'clearing'
+  | 'zksolvency'
+  | 'pqenvelope'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -133,6 +135,19 @@ export interface ChaosHistoryEntry {
   reportDigest: string;
 }
 
+export interface ZkProofSnapshotMeta {
+  id: string;
+  generatedAt: string;
+  seed: number;
+  coverageRatioBps: string;
+  solvent: boolean;
+  redactedCount: number;
+  commitmentMerkleRoot: string;
+  proofDigest: string;
+  keyEpochId: string;
+  cryptoMode: 'SIM-NON-LIVE';
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -170,6 +185,8 @@ export interface ProtocolState {
   epochSeals: EpochSealBundleV9[];
   /** V10.0 Simulated Multilateral Netting & Atomic DvP Clearing State */
   clearing: ClearingState;
+  /** V11.0 Saved Redacted ZK Solvency Proof Metadata (SIM-NON-LIVE) */
+  zkSnapshots: ZkProofSnapshotMeta[];
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

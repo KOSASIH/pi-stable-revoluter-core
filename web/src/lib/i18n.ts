@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, dual-value scenarios, chaos drills, epoch seals, clearing batches, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v10 (plus legacy backups).',
+      'This clears all custom reserves, simulations, dual-value scenarios, chaos drills, epoch seals, clearing batches, ZK snapshots, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v11 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -192,10 +192,10 @@ const dictionary = {
       'Strictly separates closed-loop sPI (PEG_USD_MICRO = 314,159,000,000) from open-market mPI with pure BigInt liquidity-gap and redemption-throttle controls.',
     schemasTitle: 'Zero-Dependency JSON Schema Validator',
     schemasSubtitle:
-      'Validate PiStable export bundles (formats 2.0–10.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
+      'Validate PiStable export bundles (formats 2.0–11.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
     benchmarksTitle: 'Automated Performance Benchmark Suite',
     benchmarksSubtitle:
-      'Measure in-browser BigInt peg math, dual-value liquidity-gap math, schema validation (8.0–10.0), SHA-256 ledger verification, Chaos Fault Lab drills, and multilateral netting.',
+      'Measure in-browser BigInt peg math, dual-value liquidity-gap math, schema validation (8.0–11.0), SHA-256 ledger verification, Chaos Fault Lab drills, multilateral netting, and ZK commitment batch verification.',
     migratedV8Title: 'Migrated to pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, and benchmark history were preserved. Backup stored under pistable_web_backup_v7.',
@@ -213,7 +213,7 @@ const dictionary = {
     exportChaosReport: 'Export pistable-chaos-report/9.0',
     epochsTitle: 'Multi-Epoch Cryptographic Audit Seal',
     epochsSubtitle:
-      'Seals V2.0–V10.0 bundle digests into a canonical SHA-256 Merkle master root chained across epochs (prevEpochSealHash → genesis).',
+      'Seals V2.0–V11.0 bundle digests into a canonical SHA-256 Merkle master root chained across epochs (prevEpochSealHash → genesis).',
     generateEpochSealBtn: 'Seal New Epoch',
     exportEpochSeal: 'Export pistable-epoch-seal/9.0',
     migratedV9Title: 'Migrated to pistable_web_v9 (schemaVersion "9.0")',
@@ -230,6 +230,21 @@ const dictionary = {
     migratedV10Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, benchmark history, dual-value scenario, chaos traces, and epoch seals were preserved. Backup stored under pistable_web_backup_v9.',
     downloadBackupV9: 'Download V9 Backup',
+    navZkSolvency: 'ZK Solvency',
+    zkTitle: 'ZK Solvency & Selective-Disclosure Verifier',
+    zkSubtitle:
+      'Deterministic BigInt modular hiding commitments (SHA-256) proving aggregate solvency and non-negativity without exposing sibling participant balances (SIM-NON-LIVE).',
+    generateZkProofBtn: 'Generate ZK Proof',
+    navPqEnvelope: 'PQ Envelope',
+    pqTitle: 'Post-Quantum Hybrid Attestation Envelope',
+    pqSubtitle:
+      'Dual-algorithm Ed25519 + ML-DSA-65 attestation envelope enforcing REQUIRE_BOTH_LEGS with interactive downgrade-attack rejection (SIM-NON-LIVE).',
+    wrapPqEnvelopeBtn: 'Wrap Digest',
+    exportZkPqBundle: 'Export pistable-zk-pq-bundle/11.0',
+    migratedV11Title: 'Migrated to pistable_web_v11 (schemaVersion "11.0")',
+    migratedV11Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, benchmark history, dual-value scenario, chaos traces, epoch seals, and clearing batches were preserved. Backup stored under pistable_web_backup_v10.',
+    downloadBackupV10: 'Download V10 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -335,7 +350,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, latihan chaos, segel epoch, batch kliring, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v10 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, latihan chaos, segel epoch, batch kliring, snapshot ZK, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v11 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -422,10 +437,10 @@ const dictionary = {
       'Memisahkan secara ketat sPI tertutup (PEG_USD_MICRO = 314,159,000,000) dari mPI pasar terbuka dengan perhitungan celah likuiditas BigInt dan throttle penebusan.',
     schemasTitle: 'Validator Skema JSON Tanpa Dependensi',
     schemasSubtitle:
-      'Validasi bundel ekspor PiStable (format 2.0–10.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
+      'Validasi bundel ekspor PiStable (format 2.0–11.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
     benchmarksTitle: 'Suite Benchmark Performa Otomatis',
     benchmarksSubtitle:
-      'Ukur performa matematika peg BigInt, celah likuiditas dual-value, validasi skema (8.0–10.0), rantai SHA-256, latihan Chaos Fault Lab, dan netting multilateral.',
+      'Ukur performa matematika peg BigInt, celah likuiditas dual-value, validasi skema (8.0–11.0), rantai SHA-256, latihan Chaos Fault Lab, netting multilateral, dan verifikasi batch komitmen ZK.',
     migratedV8Title: 'Dimigrasi ke pistable_web_v8 (schemaVersion "8.0")',
     migratedV8Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, dan riwayat benchmark dipertahankan. Cadangan disimpan di pistable_web_backup_v7.',
@@ -443,7 +458,7 @@ const dictionary = {
     exportChaosReport: 'Ekspor pistable-chaos-report/9.0',
     epochsTitle: 'Segel Audit Kriptografi Multi-Epoch',
     epochsSubtitle:
-      'Menyegel digest bundel V2.0–V10.0 ke akar Merkle master SHA-256 kanonik yang dirantai antar epoch (prevEpochSealHash → genesis).',
+      'Menyegel digest bundel V2.0–V11.0 ke akar Merkle master SHA-256 kanonik yang dirantai antar epoch (prevEpochSealHash → genesis).',
     generateEpochSealBtn: 'Segel Epoch Baru',
     exportEpochSeal: 'Ekspor pistable-epoch-seal/9.0',
     migratedV9Title: 'Dimigrasi ke pistable_web_v9 (schemaVersion "9.0")',
@@ -460,6 +475,21 @@ const dictionary = {
     migratedV10Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, riwayat benchmark, skenario dual-value, jejak chaos, dan segel epoch dipertahankan. Cadangan disimpan di pistable_web_backup_v9.',
     downloadBackupV9: 'Unduh Cadangan V9',
+    navZkSolvency: 'Solvabilitas ZK',
+    zkTitle: 'Verifikator Solvabilitas ZK & Pengungkapan Selektif',
+    zkSubtitle:
+      'Komitmen hiding SHA-256 BigInt deterministik yang membuktikan solvabilitas agregat dan non-negativitas tanpa membuka saldo peserta lain (SIM-NON-LIVE).',
+    generateZkProofBtn: 'Buat Bukti ZK',
+    navPqEnvelope: 'Amplop PQ',
+    pqTitle: 'Amplop Atestasi Hibrida Pasca-Kuantum',
+    pqSubtitle:
+      'Amplop ganda Ed25519 + ML-DSA-65 dengan kebijakan REQUIRE_BOTH_LEGS dan simulasi penolakan serangan downgrade (SIM-NON-LIVE).',
+    wrapPqEnvelopeBtn: 'Bungkus Digest',
+    exportZkPqBundle: 'Ekspor pistable-zk-pq-bundle/11.0',
+    migratedV11Title: 'Dimigrasi ke pistable_web_v11 (schemaVersion "11.0")',
+    migratedV11Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, riwayat benchmark, skenario dual-value, jejak chaos, segel epoch, dan batch kliring dipertahankan. Cadangan disimpan di pistable_web_backup_v10.',
+    downloadBackupV10: 'Unduh Cadangan V10',
   },
 } as const;
 
