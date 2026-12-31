@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V2,
+  STORAGE_KEY_BACKUP_V3,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   createDefaultState,
@@ -33,8 +33,8 @@ class MemoryStorage {
   }
 }
 
-describe('V3.0 state migration invariants', () => {
-  it('migrates pistable_web_v2 to pistable_web_v3 and saves pistable_web_backup_v2', () => {
+describe('V3.0 -> V4.0 state migration invariants', () => {
+  it('migrates pistable_web_v2 cleanly to current schemaVersion and saves backup', () => {
     const storage = new MemoryStorage();
     const base = createDefaultState(1_700_000_000_000);
     const v2Payload = {
@@ -64,15 +64,15 @@ describe('V3.0 state migration invariants', () => {
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('2.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(loaded.state.schemaVersion).toBe('3.0');
+    expect(loaded.state.schemaVersion).toBe('4.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('16500');
     expect(loaded.state.stressHistory).toHaveLength(1);
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V2)).toBe(rawV2);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V3)).toBe(rawV2);
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });
 
-  it('migrates directly from pistable_web_v1 to pistable_web_v3 when V2 is absent', () => {
+  it('migrates directly from pistable_web_v1 to current schemaVersion when V2/V3 are absent', () => {
     const storage = new MemoryStorage();
     const base = createDefaultState(1_700_000_000_000);
     const v1Payload = {
@@ -88,7 +88,7 @@ describe('V3.0 state migration invariants', () => {
 
     const loaded = loadPersistedState(storage);
     expect(loaded.migratedFromVersion).toBe('1.0');
-    expect(loaded.state.schemaVersion).toBe('3.0');
+    expect(loaded.state.schemaVersion).toBe('4.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('15900');
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();

@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, proposals, and settings stored under pistable_web_v2 (and any legacy pistable_web_v1 backup).',
+      'This clears all custom reserves, simulations, bridge state, ledger entries, proposals, and settings stored under pistable_web_v4 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -141,6 +141,20 @@ const dictionary = {
     migratedV3Body:
       'Your FX rate, language, reserves, governance proposals, and stress-test history were preserved. Backup stored under pistable_web_backup_v2.',
     downloadBackupV2: 'Download Backup JSON',
+    navLedger: 'Ledger',
+    ledgerTitle: 'Double-Entry Reconciliation Ledger',
+    ledgerSubtitle:
+      'Balanced BigInt journal entries (DR - CR = 0) chained via Web Crypto SHA-256 hashes anchored at PEG_USD_MICRO = 314,159,000,000.',
+    auditorModeLabel: 'Auditor Read-Only',
+    auditorModeActive: 'Auditor Mode Active',
+    migratedV4Title: 'Migrated to pistable_web_v4 (schemaVersion "4.0")',
+    migratedV4Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, and PoR snapshots were preserved. Backup stored under pistable_web_backup_v3.',
+    downloadBackupV3: 'Download V3 Backup',
+    exportLedgerBundle: 'Export pistable-audit-ledger/4.0',
+    verifyLedgerBundle: 'Verify Ledger JSON',
+    runLedgerTamperTest: 'Simulate Tamper (#2)',
+    postManualEntry: 'Post Balanced Entry',
   },
   id: {
     brand: 'PiStable',
@@ -246,7 +260,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, proposal, dan pengaturan khusus di bawah pistable_web_v2 (serta cadangan lama pistable_web_v1).',
+      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, proposal, dan pengaturan di bawah pistable_web_v4 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -282,6 +296,20 @@ const dictionary = {
     migratedV3Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, dan riwayat uji stres Anda dipertahankan. Cadangan disimpan di pistable_web_backup_v2.',
     downloadBackupV2: 'Unduh JSON Cadangan',
+    navLedger: 'Buku Besar',
+    ledgerTitle: 'Buku Besar Rekonsiliasi Double-Entry',
+    ledgerSubtitle:
+      'Entri jurnal BigInt seimbang (DR - CR = 0) yang dirantai dengan hash SHA-256 Web Crypto pada patokan PEG_USD_MICRO = 314,159,000,000.',
+    auditorModeLabel: 'Auditor Read-Only',
+    auditorModeActive: 'Mode Auditor Aktif',
+    migratedV4Title: 'Dimigrasi ke pistable_web_v4 (schemaVersion "4.0")',
+    migratedV4Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, dan snapshot PoR dipertahankan. Cadangan disimpan di pistable_web_backup_v3.',
+    downloadBackupV3: 'Unduh Cadangan V3',
+    exportLedgerBundle: 'Ekspor pistable-audit-ledger/4.0',
+    verifyLedgerBundle: 'Verifikasi JSON Buku Besar',
+    runLedgerTamperTest: 'Simulasi Manipulasi (#2)',
+    postManualEntry: 'Catat Entri Seimbang',
   },
 } as const;
 

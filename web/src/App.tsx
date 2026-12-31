@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   SlidersHorizontal,
@@ -6,12 +6,16 @@ import {
   ArrowLeftRight,
   Landmark,
   ShieldCheck,
+  Scale,
   Radio,
   FileCode2,
   Vote,
   Settings,
   RotateCcw,
   Download,
+  Lock,
+  Unlock,
+  AlertTriangle,
   Menu,
   X,
 } from 'lucide-react';
@@ -26,7 +30,20 @@ import { RpcInspector } from './modules/RpcInspector';
 import { StressMatrix } from './modules/StressMatrix';
 import { BridgeSimulator } from './modules/BridgeSimulator';
 import { ReserveProofVerifier } from './modules/ReserveProofVerifier';
+import { ReconciliationLedger } from './modules/ReconciliationLedger';
 import type { BridgeState } from './lib/bridgeSim';
+import {
+  appendBalancedLedgerEntry,
+  createSeedLedgerEntries,
+  type LedgerEntry,
+  type LedgerEntryType,
+  type LedgerLine,
+} from './lib/ledgerChain';
+import {
+  detectAuditorModeFromUrl,
+  runGuardedMutation,
+  type BlockedMutationEvent,
+} from './state/auditorGuard';
 import {
   loadPersistedState,
   resetPersistedState,
@@ -40,11 +57,14 @@ import {
 } from './lib/snapshot';
 import {
   MICRO_SCALE,
+  PEG_USD_MICRO,
   computeTotalReserveUsdMicro,
   toBigIntSafe,
 } from './lib/microMath';
 import { t } from './lib/i18n';
 import type {
+  DisplayCurrency,
+  Locale,
   ModuleId,
   ProtocolState,
   ReserveAsset,
@@ -69,12 +89,98 @@ export function App() {
   const [resetOpen, setResetOpen] = useState(false);
   const [isLiveConnected, setIsLiveConnected] = useState(false);
 
+  // V4.0 Auditor Read-Only mode (toggleable or activated via ?mode=auditor)
+  const [auditorReadOnly, setAuditorReadOnly] = useState<boolean>(() =>
+    detectAuditorModeFromUrl(),
+  );
+  const [blockedEvents, setBlockedEvents] = useState<BlockedMutationEvent[]>([]);
+  // Ephemeral display overrides when Auditor Read-Only blocks persisted settings_update
+  const [auditorLocaleOverride, setAuditorLocaleOverride] = useState<Locale | null>(
+    null,
+  );
+  const [auditorCurrencyOverride, setAuditorCurrencyOverride] =
+    useState<DisplayCurrency | null>(null);
+  const [seedLedgerPreview, setSeedLedgerPreview] = useState<LedgerEntry[]>([]);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   const rpcConfig = useMemo(() => getEnvRpcConfig(), []);
-  const { locale, currency } = state.settings;
+  const locale = auditorReadOnly
+    ? (auditorLocaleOverride ?? state.settings.locale)
+    : state.settings.locale;
+  const currency = auditorReadOnly
+    ? (auditorCurrencyOverride ?? state.settings.currency)
+    : state.settings.currency;
+
+  const effectiveState = useMemo<ProtocolState>(() => {
+    if (!auditorReadOnly || (!auditorLocaleOverride && !auditorCurrencyOverride)) {
+      return state;
+    }
+    return {
+      ...state,
+      settings: {
+        ...state.settings,
+        locale,
+        currency,
+      },
+    };
+  }, [state, auditorReadOnly, auditorLocaleOverride, auditorCurrencyOverride, locale, currency]);
+
+  const activeLedgerEntries =
+    state.ledgerEntries.length > 0 ? state.ledgerEntries : seedLedgerPreview;
 
   useEffect(() => {
+    if (auditorReadOnly) return;
     savePersistedState(state);
-  }, [state]);
+  }, [state, auditorReadOnly]);
+
+  // Seed deterministic genesis double-entry ledger entries if empty
+  useEffect(() => {
+    if (state.ledgerEntries.length > 0) return;
+    let cancelled = false;
+    void createSeedLedgerEntries().then((seeded) => {
+      if (cancelled) return;
+      if (auditorReadOnly) {
+        setSeedLedgerPreview(seeded);
+      } else {
+        setState((prev) =>
+          prev.ledgerEntries.length > 0
+            ? prev
+            : {
+                ...prev,
+                ledgerEntries: seeded,
+              },
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.ledgerEntries.length, auditorReadOnly]);
+
+  const recordBlockedEvent = (event: BlockedMutationEvent) => {
+    setBlockedEvents((prev) => [event, ...prev].slice(0, 6));
+  };
+
+  const appendLedgerAsync = (input: {
+    type: LedgerEntryType;
+    memo: string;
+    lines: LedgerLine[];
+  }) => {
+    void (async () => {
+      const base =
+        stateRef.current.ledgerEntries.length > 0
+          ? stateRef.current.ledgerEntries
+          : await createSeedLedgerEntries();
+      const nextEntries = await appendBalancedLedgerEntry(base, input);
+      setState((prev) => ({
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        ledgerEntries: nextEntries,
+      }));
+    })();
+  };
 
   const navItems: Array<{
     id: ModuleId;
@@ -87,12 +193,24 @@ export function App() {
     { id: 'bridge', label: t(locale, 'navBridge'), icon: ArrowLeftRight },
     { id: 'reserves', label: t(locale, 'navReserves'), icon: Landmark },
     { id: 'por', label: t(locale, 'navPor'), icon: ShieldCheck },
+    { id: 'ledger', label: t(locale, 'navLedger'), icon: Scale },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
     { id: 'contracts', label: t(locale, 'navContracts'), icon: FileCode2 },
     { id: 'governance', label: t(locale, 'navGovernance'), icon: Vote },
   ];
 
   const activeNav = navItems.find((item) => item.id === activeModule) ?? navItems[0];
+
+  const handleToggleAuditorMode = () => {
+    setAuditorReadOnly((prev) => {
+      const next = !prev;
+      if (!next) {
+        setAuditorLocaleOverride(null);
+        setAuditorCurrencyOverride(null);
+      }
+      return next;
+    });
+  };
 
   const handleApplySimulation = (params: {
     newSupplyPiMicro: bigint;
@@ -101,143 +219,332 @@ export function App() {
     reserveDeltaUsdMicro: bigint;
     action: 'mint' | 'burn' | 'hold';
   }) => {
-    setState((prev) => {
-      const nextReserves = prev.reserves.map((asset, idx) => {
-        if (idx !== 0 || params.reserveDeltaUsdMicro === 0n) return asset;
-        const updated = toBigIntSafe(asset.valueUsdMicro) + params.reserveDeltaUsdMicro;
-        return {
-          ...asset,
-          valueUsdMicro: (updated > 0n ? updated : 0n).toString(),
-          lastAttestedAt: new Date().toISOString(),
-        };
-      });
-      const nextReserveTotal = computeTotalReserveUsdMicro(nextReserves);
-      const nextIndex = prev.pegHistory.length + 1;
-      return {
-        ...prev,
-        updatedAt: new Date().toISOString(),
-        circulatingSupplyPiMicro: params.newSupplyPiMicro.toString(),
-        marketPriceUsdMicro: params.newMarketPriceUsdMicro.toString(),
-        lastAdjustmentPiMicro: params.supplyDeltaPiMicro.toString(),
-        reserves: nextReserves,
-        pegHistory: [
-          ...prev.pegHistory.slice(-11),
-          {
-            id: `sim-${Date.now()}`,
-            label: `S${nextIndex}`,
+    runGuardedMutation(
+      auditorReadOnly,
+      'peg_shock',
+      () => {
+        setState((prev) => {
+          const nextReserves = prev.reserves.map((asset, idx) => {
+            if (idx !== 0 || params.reserveDeltaUsdMicro === 0n) return asset;
+            const updated =
+              toBigIntSafe(asset.valueUsdMicro) + params.reserveDeltaUsdMicro;
+            return {
+              ...asset,
+              valueUsdMicro: (updated > 0n ? updated : 0n).toString(),
+              lastAttestedAt: new Date().toISOString(),
+            };
+          });
+          const nextReserveTotal = computeTotalReserveUsdMicro(nextReserves);
+          const nextIndex = prev.pegHistory.length + 1;
+          return {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            circulatingSupplyPiMicro: params.newSupplyPiMicro.toString(),
             marketPriceUsdMicro: params.newMarketPriceUsdMicro.toString(),
-            supplyPiMicro: params.newSupplyPiMicro.toString(),
-            reserveUsdMicro: nextReserveTotal.toString(),
-            action: params.action,
-          },
-        ],
-      };
-    });
+            lastAdjustmentPiMicro: params.supplyDeltaPiMicro.toString(),
+            reserves: nextReserves,
+            pegHistory: [
+              ...prev.pegHistory.slice(-11),
+              {
+                id: `sim-${Date.now()}`,
+                label: `S${nextIndex}`,
+                marketPriceUsdMicro: params.newMarketPriceUsdMicro.toString(),
+                supplyPiMicro: params.newSupplyPiMicro.toString(),
+                reserveUsdMicro: nextReserveTotal.toString(),
+                action: params.action,
+              },
+            ],
+          };
+        });
+
+        // Record balanced double-entry ledger journal for mint/burn or reserve shock
+        const absSupply =
+          params.supplyDeltaPiMicro < 0n
+            ? -params.supplyDeltaPiMicro
+            : params.supplyDeltaPiMicro;
+        if (params.action === 'mint' && absSupply > 0n) {
+          const usdMicro = (absSupply * PEG_USD_MICRO) / MICRO_SCALE;
+          if (usdMicro > 0n) {
+            appendLedgerAsync({
+              type: 'mint',
+              memo: `Simulated peg expansion mint (${absSupply.toString()} micro-Pi)`,
+              lines: [
+                {
+                  account: 'Assets:ReserveVault:USD',
+                  debitMicro: usdMicro.toString(),
+                  creditMicro: '0',
+                },
+                {
+                  account: 'Liabilities:PiStable:Circulating',
+                  debitMicro: '0',
+                  creditMicro: usdMicro.toString(),
+                },
+              ],
+            });
+          }
+        } else if (params.action === 'burn' && absSupply > 0n) {
+          const usdMicro = (absSupply * PEG_USD_MICRO) / MICRO_SCALE;
+          if (usdMicro > 0n) {
+            appendLedgerAsync({
+              type: 'burn',
+              memo: `Simulated peg contraction burn (${absSupply.toString()} micro-Pi)`,
+              lines: [
+                {
+                  account: 'Liabilities:PiStable:Circulating',
+                  debitMicro: usdMicro.toString(),
+                  creditMicro: '0',
+                },
+                {
+                  account: 'Assets:ReserveVault:USD',
+                  debitMicro: '0',
+                  creditMicro: usdMicro.toString(),
+                },
+              ],
+            });
+          }
+        } else if (params.reserveDeltaUsdMicro !== 0n) {
+          const absUsd =
+            params.reserveDeltaUsdMicro < 0n
+              ? -params.reserveDeltaUsdMicro
+              : params.reserveDeltaUsdMicro;
+          const isInflow = params.reserveDeltaUsdMicro > 0n;
+          appendLedgerAsync({
+            type: 'reserve_rebalance',
+            memo: isInflow
+              ? 'Simulated reserve inflow during peg shock'
+              : 'Simulated reserve outflow during peg shock',
+            lines: isInflow
+              ? [
+                  {
+                    account: 'Assets:ReserveVault:USD',
+                    debitMicro: absUsd.toString(),
+                    creditMicro: '0',
+                  },
+                  {
+                    account: 'Equity:ReserveSurplusBuffer',
+                    debitMicro: '0',
+                    creditMicro: absUsd.toString(),
+                  },
+                ]
+              : [
+                  {
+                    account: 'Equity:ReserveSurplusBuffer',
+                    debitMicro: absUsd.toString(),
+                    creditMicro: '0',
+                  },
+                  {
+                    account: 'Assets:ReserveVault:USD',
+                    debitMicro: '0',
+                    creditMicro: absUsd.toString(),
+                  },
+                ],
+          });
+        }
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleAddReserve = (asset: ReserveAsset) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      reserves: [...prev.reserves, asset],
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'reserve_add',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          reserves: [...prev.reserves, asset],
+        }));
+        const val = toBigIntSafe(asset.valueUsdMicro);
+        if (val > 0n) {
+          appendLedgerAsync({
+            type: 'reserve_rebalance',
+            memo: `Added reserve asset ${asset.symbol} (${asset.name})`,
+            lines: [
+              {
+                account: `Assets:ReserveVault:${asset.symbol}`,
+                debitMicro: val.toString(),
+                creditMicro: '0',
+              },
+              {
+                account: 'Equity:ReserveSurplusBuffer',
+                debitMicro: '0',
+                creditMicro: val.toString(),
+              },
+            ],
+          });
+        }
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleRemoveReserve = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      reserves: prev.reserves.filter((r) => r.id !== id),
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'reserve_remove',
+      () => {
+        const target = stateRef.current.reserves.find((r) => r.id === id);
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          reserves: prev.reserves.filter((r) => r.id !== id),
+        }));
+        if (target) {
+          const val = toBigIntSafe(target.valueUsdMicro);
+          if (val > 0n) {
+            appendLedgerAsync({
+              type: 'reserve_rebalance',
+              memo: `Removed reserve asset ${target.symbol}`,
+              lines: [
+                {
+                  account: 'Equity:ReserveSurplusBuffer',
+                  debitMicro: val.toString(),
+                  creditMicro: '0',
+                },
+                {
+                  account: `Assets:ReserveVault:${target.symbol}`,
+                  debitMicro: '0',
+                  creditMicro: val.toString(),
+                },
+              ],
+            });
+          }
+        }
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleUpdateLimit = (id: string, limitBps: number) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      reserves: prev.reserves.map((r) =>
-        r.id === id ? { ...r, concentrationLimitBps: limitBps } : r,
-      ),
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'reserve_update_limit',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          reserves: prev.reserves.map((r) =>
+            r.id === id ? { ...r, concentrationLimitBps: limitBps } : r,
+          ),
+        }));
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleCreateProposal = (title: string, description: string) => {
-    const now = Date.now();
-    setState((prev) => {
-      const nextId =
-        prev.proposals.reduce((max, p) => (p.id > max ? p.id : max), 0) + 1;
-      return {
-        ...prev,
-        updatedAt: new Date(now).toISOString(),
-        proposals: [
-          {
-            id: nextId,
-            title,
-            description,
-            proposer: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
-            votesForMicro: '0',
-            votesAgainstMicro: '0',
-            votingEndsAt: now + 7 * 24 * 60 * 60 * 1000,
-            timelockEndsAt: now + 9 * 24 * 60 * 60 * 1000,
-            status: 'Active',
-            hasVoted: false,
-            userSupport: null,
-            createdAt: now,
-          },
-          ...prev.proposals,
-        ],
-      };
-    });
+    runGuardedMutation(
+      auditorReadOnly,
+      'governance_create',
+      () => {
+        const now = Date.now();
+        setState((prev) => {
+          const nextId =
+            prev.proposals.reduce((max, p) => (p.id > max ? p.id : max), 0) + 1;
+          return {
+            ...prev,
+            updatedAt: new Date(now).toISOString(),
+            proposals: [
+              {
+                id: nextId,
+                title,
+                description,
+                proposer: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+                votesForMicro: '0',
+                votesAgainstMicro: '0',
+                votingEndsAt: now + 7 * 24 * 60 * 60 * 1000,
+                timelockEndsAt: now + 9 * 24 * 60 * 60 * 1000,
+                status: 'Active',
+                hasVoted: false,
+                userSupport: null,
+                createdAt: now,
+              },
+              ...prev.proposals,
+            ],
+          };
+        });
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleVote = (proposalId: number, support: boolean) => {
-    const voterPowerMicro = 50n * MICRO_SCALE;
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      proposals: prev.proposals.map((p) => {
-        if (p.id !== proposalId || p.hasVoted) return p;
-        return {
-          ...p,
-          hasVoted: true,
-          userSupport: support,
-          votesForMicro: (
-            toBigIntSafe(p.votesForMicro) + (support ? voterPowerMicro : 0n)
-          ).toString(),
-          votesAgainstMicro: (
-            toBigIntSafe(p.votesAgainstMicro) + (support ? 0n : voterPowerMicro)
-          ).toString(),
-        };
-      }),
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'governance_vote',
+      () => {
+        const voterPowerMicro = 50n * MICRO_SCALE;
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          proposals: prev.proposals.map((p) => {
+            if (p.id !== proposalId || p.hasVoted) return p;
+            return {
+              ...p,
+              hasVoted: true,
+              userSupport: support,
+              votesForMicro: (
+                toBigIntSafe(p.votesForMicro) + (support ? voterPowerMicro : 0n)
+              ).toString(),
+              votesAgainstMicro: (
+                toBigIntSafe(p.votesAgainstMicro) + (support ? 0n : voterPowerMicro)
+              ).toString(),
+            };
+          }),
+        }));
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleExecuteProposal = (proposalId: number) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      proposals: prev.proposals.map((p) =>
-        p.id === proposalId ? { ...p, status: 'Executed' } : p,
-      ),
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'governance_execute',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          proposals: prev.proposals.map((p) =>
+            p.id === proposalId ? { ...p, status: 'Executed' } : p,
+          ),
+        }));
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleCancelProposal = (proposalId: number) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      proposals: prev.proposals.map((p) =>
-        p.id === proposalId ? { ...p, status: 'Canceled' } : p,
-      ),
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'governance_cancel',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          proposals: prev.proposals.map((p) =>
+            p.id === proposalId ? { ...p, status: 'Canceled' } : p,
+          ),
+        }));
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleSaveSettings = (nextSettings: SettingsState) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      settings: nextSettings,
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'settings_update',
+      () => {
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          settings: nextSettings,
+        }));
+      },
+      recordBlockedEvent,
+    );
   };
 
   const handleExportAuditJson = async () => {
@@ -249,39 +556,132 @@ export function App() {
   const handleImportJson = (
     rawJson: string,
   ): { ok: boolean; error?: string } => {
-    try {
-      const parsed: unknown = JSON.parse(rawJson);
-      const check = validateProtocolState(parsed);
-      if (!check.valid || !check.state) {
-        return { ok: false, error: check.error || 'Invalid state schema.' };
-      }
-      setState(check.state);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Malformed JSON file.' };
-    }
+    let result: { ok: boolean; error?: string } = {
+      ok: false,
+      error: 'Blocked in Auditor Read-Only mode.',
+    };
+    runGuardedMutation(
+      auditorReadOnly,
+      'state_import',
+      () => {
+        try {
+          const parsed: unknown = JSON.parse(rawJson);
+          const check = validateProtocolState(parsed);
+          if (!check.valid || !check.state) {
+            result = {
+              ok: false,
+              error: check.error || 'Invalid state schema.',
+            };
+            return;
+          }
+          setState(check.state);
+          result = { ok: true };
+        } catch {
+          result = { ok: false, error: 'Malformed JSON file.' };
+        }
+      },
+      recordBlockedEvent,
+    );
+    return result;
   };
 
   const handleUpdateBridge = (nextBridge: BridgeState) => {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      bridge: nextBridge,
-    }));
+    runGuardedMutation(
+      auditorReadOnly,
+      'bridge_transfer',
+      () => {
+        const prevMessages = stateRef.current.bridge.messages;
+        const latestMsg = nextBridge.messages[0];
+        const isNewAcceptedMessage =
+          latestMsg &&
+          !prevMessages.some((m) => m.id === latestMsg.id) &&
+          latestMsg.stage !== 'REJECTED';
+
+        setState((prev) => ({
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          bridge: nextBridge,
+        }));
+
+        if (isNewAcceptedMessage) {
+          const usdMicro =
+            (toBigIntSafe(latestMsg.amountPiMicro) * PEG_USD_MICRO) / MICRO_SCALE;
+          if (usdMicro > 0n) {
+            const isLock = latestMsg.direction === 'lock_and_mint';
+            appendLedgerAsync({
+              type: isLock ? 'bridge_lock' : 'bridge_release',
+              memo: `${isLock ? 'Bridge lock-and-mint' : 'Bridge burn-and-release'} ${latestMsg.nonce} (${latestMsg.sourceLane} -> ${latestMsg.destLane})`,
+              lines: isLock
+                ? [
+                    {
+                      account: `Assets:BridgeEscrow:${latestMsg.sourceLane}`,
+                      debitMicro: usdMicro.toString(),
+                      creditMicro: '0',
+                    },
+                    {
+                      account: `Liabilities:BridgeWrapped:${latestMsg.destLane}`,
+                      debitMicro: '0',
+                      creditMicro: usdMicro.toString(),
+                    },
+                  ]
+                : [
+                    {
+                      account: `Liabilities:BridgeWrapped:${latestMsg.sourceLane}`,
+                      debitMicro: usdMicro.toString(),
+                      creditMicro: '0',
+                    },
+                    {
+                      account: `Assets:BridgeEscrow:${latestMsg.destLane}`,
+                      debitMicro: '0',
+                      creditMicro: usdMicro.toString(),
+                    },
+                  ],
+            });
+          }
+        }
+      },
+      recordBlockedEvent,
+    );
+  };
+
+  const handlePostLedgerEntry = async (input: {
+    type: LedgerEntryType;
+    memo: string;
+    lines: LedgerLine[];
+  }): Promise<boolean> => {
+    const allowed = runGuardedMutation(
+      auditorReadOnly,
+      'ledger_post',
+      () => {
+        appendLedgerAsync(input);
+      },
+      recordBlockedEvent,
+    );
+    return allowed;
   };
 
   const handleConfirmReset = () => {
-    const clean = resetPersistedState();
-    setState(clean);
-    setStorageWarning(null);
-    setBackupJson(null);
-    setShowMigrationBanner(false);
-    setResetOpen(false);
+    const allowed = runGuardedMutation(
+      auditorReadOnly,
+      'state_reset',
+      () => {
+        const clean = resetPersistedState();
+        setState(clean);
+        setStorageWarning(null);
+        setBackupJson(null);
+        setShowMigrationBanner(false);
+        setResetOpen(false);
+      },
+      recordBlockedEvent,
+    );
+    if (!allowed) {
+      setResetOpen(false);
+    }
   };
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v2.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v3.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -439,24 +839,58 @@ export function App() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() =>
-                handleSaveSettings({
-                  ...state.settings,
-                  currency: currency === 'USD' ? 'IDR' : 'USD',
-                })
-              }
+              onClick={handleToggleAuditorMode}
+              aria-pressed={auditorReadOnly}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                auditorReadOnly
+                  ? 'border-warning/50 bg-warning-soft text-warning'
+                  : 'border-line bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink'
+              }`}
+            >
+              {auditorReadOnly ? (
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden md:inline">
+                {auditorReadOnly
+                  ? t(locale, 'auditorModeActive')
+                  : t(locale, 'auditorModeLabel')}
+              </span>
+              <span className="md:hidden">Auditor</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const nextCurrency: DisplayCurrency =
+                  currency === 'USD' ? 'IDR' : 'USD';
+                if (auditorReadOnly) {
+                  setAuditorCurrencyOverride(nextCurrency);
+                } else {
+                  handleSaveSettings({
+                    ...state.settings,
+                    currency: nextCurrency,
+                  });
+                }
+              }}
               className="rounded-lg border border-line px-3 py-1.5 font-mono text-xs font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap shrink-0"
             >
               {currency}
             </button>
             <button
               type="button"
-              onClick={() =>
-                handleSaveSettings({
-                  ...state.settings,
-                  locale: locale === 'en' ? 'id' : 'en',
-                })
-              }
+              onClick={() => {
+                const nextLocale: Locale = locale === 'en' ? 'id' : 'en';
+                if (auditorReadOnly) {
+                  setAuditorLocaleOverride(nextLocale);
+                } else {
+                  handleSaveSettings({
+                    ...state.settings,
+                    locale: nextLocale,
+                  });
+                }
+              }}
               className="rounded-lg border border-line px-3 py-1.5 font-mono text-xs font-semibold uppercase text-ink hover:bg-surface-subtle whitespace-nowrap shrink-0"
             >
               {locale}
@@ -480,14 +914,36 @@ export function App() {
             isLiveConnected={isLiveConnected}
           />
 
+          {blockedEvents.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-start sm:justify-between">
+              <div className="space-y-1">
+                <p className="flex items-center gap-1.5 font-semibold text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Auditor Read-Only Diagnostic ({blockedEvents.length} blocked)
+                </p>
+                <p className="text-ink-muted">
+                  Latest: <span className="font-mono font-semibold">{blockedEvents[0].action}</span> —{' '}
+                  {blockedEvents[0].reason} Exports, Merkle verification, and hash-chain audits remain available.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBlockedEvents([])}
+                className="shrink-0 rounded border border-line bg-surface px-2.5 py-1 font-medium text-ink-muted hover:text-ink whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {showMigrationBanner && backupJson && (
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV3Title')}
+                  {t(locale, 'migratedV4Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV3Body')}
+                  {t(locale, 'migratedV4Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -497,7 +953,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV2')}
+                  {t(locale, 'downloadBackupV3')}
                 </button>
                 <button
                   type="button"
@@ -517,15 +973,15 @@ export function App() {
           )}
 
           {activeModule === 'overview' && (
-            <OverviewModule state={state} onNavigate={handleNavigate} />
+            <OverviewModule state={effectiveState} onNavigate={handleNavigate} />
           )}
           {activeModule === 'simulator' && (
             <PegSimulatorModule
-              state={state}
+              state={effectiveState}
               onApplySimulation={handleApplySimulation}
             />
           )}
-          {activeModule === 'stress' && <StressMatrix state={state} />}
+          {activeModule === 'stress' && <StressMatrix state={effectiveState} />}
           {activeModule === 'bridge' && (
             <BridgeSimulator
               locale={locale}
@@ -535,13 +991,21 @@ export function App() {
           )}
           {activeModule === 'reserves' && (
             <ReserveConsoleModule
-              state={state}
+              state={effectiveState}
               onAddReserve={handleAddReserve}
               onRemoveReserve={handleRemoveReserve}
               onUpdateLimit={handleUpdateLimit}
             />
           )}
-          {activeModule === 'por' && <ReserveProofVerifier state={state} />}
+          {activeModule === 'por' && <ReserveProofVerifier state={effectiveState} />}
+          {activeModule === 'ledger' && (
+            <ReconciliationLedger
+              state={effectiveState}
+              entries={activeLedgerEntries}
+              auditorReadOnly={auditorReadOnly}
+              onPostEntry={handlePostLedgerEntry}
+            />
+          )}
           {activeModule === 'rpc' && (
             <RpcInspector
               locale={locale}
@@ -558,7 +1022,7 @@ export function App() {
           )}
           {activeModule === 'governance' && (
             <GovernanceModule
-              state={state}
+              state={effectiveState}
               onCreateProposal={handleCreateProposal}
               onVote={handleVote}
               onExecute={handleExecuteProposal}
@@ -571,9 +1035,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V3.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V4.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v3 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v4 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>
@@ -581,7 +1045,7 @@ export function App() {
 
       {settingsOpen && (
         <SettingsModal
-          settings={state.settings}
+          settings={effectiveState.settings}
           onSave={handleSaveSettings}
           onClose={() => setSettingsOpen(false)}
         />

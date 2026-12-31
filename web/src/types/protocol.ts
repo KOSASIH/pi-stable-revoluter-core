@@ -1,4 +1,5 @@
 import type { BridgeState } from '../lib/bridgeSim';
+import type { LedgerEntry } from '../lib/ledgerChain';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
@@ -9,6 +10,7 @@ export type ModuleId =
   | 'bridge'
   | 'reserves'
   | 'por'
+  | 'ledger'
   | 'rpc'
   | 'contracts'
   | 'governance';
@@ -81,6 +83,13 @@ export interface StressHistoryEntry {
   worstRatioBps: string;
 }
 
+export interface PorSnapshotMeta {
+  id: string;
+  timestamp: string;
+  merkleRoot: string;
+  coverageRatioBps: string;
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -100,6 +109,10 @@ export interface ProtocolState {
   stressHistory: StressHistoryEntry[];
   /** Isolated cross-chain bridge sandbox state */
   bridge: BridgeState;
+  /** Saved Proof-of-Reserve snapshot metadata */
+  porSnapshots: PorSnapshotMeta[];
+  /** Double-entry SHA-256 hash-chained reconciliation ledger */
+  ledgerEntries: LedgerEntry[];
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

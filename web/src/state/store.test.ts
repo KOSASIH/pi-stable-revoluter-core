@@ -3,8 +3,10 @@ import {
   SCHEMA_VERSION,
   STORAGE_KEY,
   STORAGE_KEY_BACKUP_V2,
+  STORAGE_KEY_BACKUP_V3,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
+  STORAGE_KEY_V3,
   createDefaultState,
 } from './defaults';
 import {
@@ -28,23 +30,25 @@ class MemoryStorage {
   }
 }
 
-describe('pistable_web_v3 persistence', () => {
-  it('saves, loads, and resets V3.0 keys cleanly', () => {
+describe('pistable_web_v4 persistence', () => {
+  it('saves, loads, and resets V4.0 keys cleanly', () => {
     const storage = new MemoryStorage();
     const initial = createDefaultState(1_700_000_000_000);
     savePersistedState(initial, storage);
 
     const loaded = loadPersistedState(storage);
     expect(loaded.warning).toBeNull();
-    expect(loaded.state.schemaVersion).toBe('3.0');
+    expect(loaded.state.schemaVersion).toBe('4.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
 
     const reset = resetPersistedState(storage);
     expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY_V3)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V2)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_V1)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V3)).toBeNull();
     expect(storage.getItem(STORAGE_KEY_BACKUP_V2)).toBeNull();
-    expect(reset.schemaVersion).toBe('3.0');
+    expect(reset.schemaVersion).toBe('4.0');
   });
 
   it('rejects incompatible future schema versions', () => {
@@ -53,7 +57,7 @@ describe('pistable_web_v3 persistence', () => {
 
     const fallback = loadPersistedState(storage);
     expect(fallback.warning).toContain('schemaVersion');
-    expect(fallback.state.schemaVersion).toBe('3.0');
+    expect(fallback.state.schemaVersion).toBe('4.0');
   });
 
   it('exports deterministic JSON bundles with SHA-256 digest and re-validates', async () => {

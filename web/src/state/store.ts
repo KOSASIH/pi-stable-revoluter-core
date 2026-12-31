@@ -1,6 +1,7 @@
 import type {
   GovernanceProposal,
   PegHistoryPoint,
+  PorSnapshotMeta,
   ProtocolState,
   ReserveAsset,
   SettingsState,
@@ -10,11 +11,16 @@ import {
   SCHEMA_VERSION,
   STORAGE_KEY,
   STORAGE_KEY_BACKUP_V2,
+  STORAGE_KEY_BACKUP_V3,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
+  STORAGE_KEY_V3,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
+import type { LedgerEntry, LedgerLine } from '../lib/ledgerChain';
+
+export type LegacySchemaVersion = '1.0' | '2.0' | '3.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -101,6 +107,44 @@ function isBridgeState(value: unknown): value is BridgeState {
   );
 }
 
+function isPorSnapshotMeta(value: unknown): value is PorSnapshotMeta {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Record<string, unknown>;
+  return (
+    typeof p.id === 'string' &&
+    typeof p.timestamp === 'string' &&
+    typeof p.merkleRoot === 'string' &&
+    isIntString(p.coverageRatioBps)
+  );
+}
+
+function isLedgerLine(value: unknown): value is LedgerLine {
+  if (!value || typeof value !== 'object') return false;
+  const l = value as Record<string, unknown>;
+  return (
+    typeof l.account === 'string' &&
+    isIntString(l.debitMicro) &&
+    isIntString(l.creditMicro)
+  );
+}
+
+function isLedgerEntry(value: unknown): value is LedgerEntry {
+  if (!value || typeof value !== 'object') return false;
+  const e = value as Record<string, unknown>;
+  return (
+    typeof e.seq === 'number' &&
+    typeof e.id === 'string' &&
+    typeof e.type === 'string' &&
+    typeof e.memo === 'string' &&
+    typeof e.timestamp === 'string' &&
+    isIntString(e.pegUsdMicro) &&
+    Array.isArray(e.lines) &&
+    e.lines.every(isLedgerLine) &&
+    typeof e.prevHash === 'string' &&
+    typeof e.entryHash === 'string'
+  );
+}
+
 function isSettings(value: unknown): value is SettingsState {
   if (!value || typeof value !== 'object') return false;
   const s = value as Record<string, unknown>;
@@ -126,7 +170,8 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
   if (
     (envelope.format === 'pistable-audit-snapshot-v1' ||
       envelope.format === 'pistable-report/2.0' ||
-      envelope.format === 'pistable-report/3.0') &&
+      envelope.format === 'pistable-report/3.0' ||
+      envelope.format === 'pistable-report/4.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -135,21 +180,30 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
   return envelope;
 }
 
+function detectLegacyVersion(
+  schemaVersion: unknown,
+): LegacySchemaVersion | null {
+  if (schemaVersion === 1 || schemaVersion === '1.0') return '1.0';
+  if (schemaVersion === 2 || schemaVersion === '2.0') return '2.0';
+  if (schemaVersion === 3 || schemaVersion === '3.0') return '3.0';
+  return null;
+}
+
 /**
- * Migrate either V1.0 (schemaVersion: 1) or V2.0 (schemaVersion: "2.0") state
- * cleanly into V3.0 (schemaVersion: "3.0") preserving FX, language, reserves,
- * proposals, and stress-test history.
+ * Chained backward-compatible migration:
+ * V1.0 -> V4.0, V2.0 -> V4.0, and V3.0 -> V4.0 (schemaVersion: "4.0").
+ * Preserves FX rate, EN/ID locale, reserves, proposals, stress history,
+ * bridge lane balances, PoR snapshots, and ledger entries without data loss.
  */
-export function migrateLegacyToV3(raw: unknown): {
+export function migrateLegacyToV4(raw: unknown): {
   state: ProtocolState;
-  fromVersion: '1.0' | '2.0';
+  fromVersion: LegacySchemaVersion;
 } | null {
   const candidate = extractCandidate(raw);
   if (!candidate) return null;
 
-  const isV1 = candidate.schemaVersion === 1 || candidate.schemaVersion === '1.0';
-  const isV2 = candidate.schemaVersion === '2.0' || candidate.schemaVersion === 2;
-  if (!isV1 && !isV2) return null;
+  const fromVersion = detectLegacyVersion(candidate.schemaVersion);
+  if (!fromVersion) return null;
 
   const fallback = createDefaultState();
   const rawSettings =
@@ -184,7 +238,7 @@ export function migrateLegacyToV3(raw: unknown): {
   };
 
   return {
-    fromVersion: isV2 ? '2.0' : '1.0',
+    fromVersion,
     state: {
       schemaVersion: SCHEMA_VERSION,
       updatedAt: new Date().toISOString(),
@@ -218,6 +272,16 @@ export function migrateLegacyToV3(raw: unknown): {
       bridge: isBridgeState(candidate.bridge)
         ? candidate.bridge
         : createInitialBridgeState(),
+      porSnapshots:
+        Array.isArray(candidate.porSnapshots) &&
+        candidate.porSnapshots.every(isPorSnapshotMeta)
+          ? candidate.porSnapshots
+          : [],
+      ledgerEntries:
+        Array.isArray(candidate.ledgerEntries) &&
+        candidate.ledgerEntries.every(isLedgerEntry)
+          ? candidate.ledgerEntries
+          : [],
       settings: migratedSettings,
     },
   };
@@ -227,25 +291,21 @@ export function validateProtocolState(raw: unknown): {
   valid: boolean;
   state: ProtocolState | null;
   error: string | null;
-  migratedFromVersion?: '1.0' | '2.0';
+  migratedFromVersion?: LegacySchemaVersion;
 } {
   const candidate = extractCandidate(raw);
   if (!candidate) {
     return { valid: false, state: null, error: 'Payload is not a JSON object.' };
   }
 
-  if (
-    candidate.schemaVersion === 1 ||
-    candidate.schemaVersion === '1.0' ||
-    candidate.schemaVersion === '2.0' ||
-    candidate.schemaVersion === 2
-  ) {
-    const migrated = migrateLegacyToV3(raw);
+  const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
+  if (legacyVersion) {
+    const migrated = migrateLegacyToV4(raw);
     if (!migrated) {
       return {
         valid: false,
         state: null,
-        error: 'Could not migrate legacy payload to schemaVersion "3.0".',
+        error: `Could not migrate legacy payload to schemaVersion "${SCHEMA_VERSION}".`,
       };
     }
     return {
@@ -287,6 +347,12 @@ export function validateProtocolState(raw: unknown): {
   if (!isBridgeState(candidate.bridge)) {
     return { valid: false, state: null, error: 'Invalid bridge state.' };
   }
+  if (!Array.isArray(candidate.porSnapshots) || !candidate.porSnapshots.every(isPorSnapshotMeta)) {
+    return { valid: false, state: null, error: 'Invalid porSnapshots array.' };
+  }
+  if (!Array.isArray(candidate.ledgerEntries) || !candidate.ledgerEntries.every(isLedgerEntry)) {
+    return { valid: false, state: null, error: 'Invalid ledgerEntries array.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -304,7 +370,7 @@ export function validateProtocolState(raw: unknown): {
 export interface LoadStateResult {
   state: ProtocolState;
   warning: string | null;
-  migratedFromVersion: '1.0' | '2.0' | null;
+  migratedFromVersion: LegacySchemaVersion | null;
   backupJson: string | null;
 }
 
@@ -323,56 +389,41 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV3 = target.getItem(STORAGE_KEY);
-    if (rawV3) {
-      const parsedV3: unknown = JSON.parse(rawV3);
-      const check = validateProtocolState(parsedV3);
+    const rawV4 = target.getItem(STORAGE_KEY);
+    if (rawV4) {
+      const parsedV4: unknown = JSON.parse(rawV4);
+      const check = validateProtocolState(parsedV4);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V2),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V3),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V3.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V4.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V2),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V3),
       };
     }
 
-    // Primary migration path: pistable_web_v2 -> pistable_web_v3
-    const rawV2 = target.getItem(STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsedV2: unknown = JSON.parse(rawV2);
-      const migrated = migrateLegacyToV3(parsedV2);
+    // Chained migration priority: pistable_web_v3 -> pistable_web_v2 -> pistable_web_v1
+    const legacyKeys: string[] = [STORAGE_KEY_V3, STORAGE_KEY_V2, STORAGE_KEY_V1];
+    for (const key of legacyKeys) {
+      const rawLegacy = target.getItem(key);
+      if (!rawLegacy) continue;
+      const parsedLegacy: unknown = JSON.parse(rawLegacy);
+      const migrated = migrateLegacyToV4(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V2, rawV2);
+        target.setItem(STORAGE_KEY_BACKUP_V3, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
           warning: null,
           migratedFromVersion: migrated.fromVersion,
-          backupJson: rawV2,
-        };
-      }
-    }
-
-    // Direct fallback migration path: pistable_web_v1 -> pistable_web_v3
-    const rawV1 = target.getItem(STORAGE_KEY_V1);
-    if (rawV1) {
-      const parsedV1: unknown = JSON.parse(rawV1);
-      const migrated = migrateLegacyToV3(parsedV1);
-      if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V2, rawV1);
-        target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
-        return {
-          state: migrated.state,
-          warning: null,
-          migratedFromVersion: migrated.fromVersion,
-          backupJson: rawV1,
+          backupJson: rawLegacy,
         };
       }
     }
@@ -386,7 +437,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V3.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V4.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -415,8 +466,10 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V3);
       target.removeItem(STORAGE_KEY_BACKUP_V2);
     } catch {
       // Ignore storage errors gracefully

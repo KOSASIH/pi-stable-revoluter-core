@@ -1,22 +1,24 @@
-# PiStable Web Application (`web/` — V3.0)
+# PiStable Web Application (`web/` — V4.0)
 
-Modular V3.0 web console, cross-chain bridge conservation simulator, Merkle Proof-of-Reserve verifier, deterministic risk engine, and read-only Web3 inspector for **PiStable (`KOSASIH/pi-stable-revoluter-core`)**, targeting `1 Pi = $314,159.000000 USD` (`PEG_USD_MICRO = 314_159_000_000n`).
+Modular V4.0 web console, double-entry reconciliation ledger with SHA-256 hash chain, handler-enforced Auditor Read-Only mode, cross-chain bridge conservation simulator, Merkle Proof-of-Reserve verifier, deterministic risk engine, and read-only Web3 inspector for **PiStable (`KOSASIH/pi-stable-revoluter-core`)**, targeting `1 Pi = $314,159.000000 USD` (`PEG_USD_MICRO = 314_159_000_000n`).
 
 All application code lives strictly inside `web/` on feature branch `feat/web-app`, with an isolated GitHub Actions workflow at `.github/workflows/web-ci.yml`.
 
-## What's New in V3.0
+## What's New in V4.0
 
-1. **Backward-Compatible Migration (`pistable_web_v2` / `pistable_web_v1` → `pistable_web_v3`)**:
-   - Auto-migrates existing V2.0 (or direct V1.0) state into `schemaVersion: "3.0"` while preserving FX settings, language (`EN / ID`), reserve basket weights, governance proposals, and stress-test history.
-   - Persists pre-migration backup JSON under `pistable_web_backup_v2` with one-click download and reset.
-2. **Cross-Chain Bridge Simulator (`src/modules/BridgeSimulator.tsx`)**:
-   - Sandbox lock-and-mint / burn-and-release routing across `Pi-Native-Sim`, `Ethereum-Sim`, `Stellar-Soroban-Sim`, and `Arbitrum-Sim` (zero live CCIP calls).
-   - Enforces `sourceLocked + destMinted === totalBridgedSupply`, per-lane outflow caps, finality stages (`QUEUED`, `ATTESTED`, `FINALIZED`, `REJECTED`), and nonce replay protection with a manual replay-attack test button.
-3. **Proof-of-Reserve & Merkle Attestation Verifier (`src/modules/ReserveProofVerifier.tsx`)**:
-   - Computes deterministic Web Crypto SHA-256 Merkle roots and per-asset inclusion proofs from the active Reserve Console basket anchored at `PEG_USD_MICRO = 314_159_000_000n`.
-   - Includes coverage ratio in basis points, stale-feed age checks, interactive `+1 micro-USD` tamper detection, and standalone `pistable-por-bundle/3.0` JSON export/verification.
-4. **Automated V3.0 Invariant Tests (`src/__tests__/v3-invariants.test.ts`)**:
-   - Executed by `npm test` and `.github/workflows/web-ci.yml` covering migrations, bridge conservation/caps/replay rejection, and Merkle determinism/tamper detection.
+1. **Chained Backward-Compatible Migration (`pistable_web_v3` / `v2` / `v1` → `pistable_web_v4`)**:
+   - Auto-migrates existing V3.0 state (with clean fallback from V2.0 and V1.0) into `schemaVersion: "4.0"` while preserving FX settings, `EN / ID` language preference, reserve basket weights, governance proposals, stress-test history, bridge lane balances, and PoR snapshots.
+   - Saves pre-migration backup JSON under `pistable_web_backup_v3` with one-click download and reset controls.
+2. **Handler-Enforced `Auditor Read-Only` Mode (`src/state/auditorGuard.ts`)**:
+   - Top-bar `Auditor Read-Only` toggle and `?mode=auditor` URL query parameter activation.
+   - Enforces read-only protection inside every state mutation handler (`peg_shock`, `reserve_add`, `reserve_remove`, `reserve_update_limit`, `bridge_transfer`, `governance_create`, `governance_vote`, `governance_execute`, `governance_cancel`, `ledger_post`, `state_import`, `state_reset`, `settings_update`) while keeping JSON exports, Merkle verification, and hash-chain audits usable.
+   - Logs blocked mutation attempts into an ephemeral in-memory diagnostic notice.
+3. **Double-Entry Reconciliation Ledger & SHA-256 Hash Chain (`src/lib/ledgerChain.ts` + `src/modules/ReconciliationLedger.tsx`)**:
+   - Records every simulated mint, burn, reserve rebalance, and cross-chain lock/release as balanced double-entry journal entries (`sum(debits) === sum(credits)` in `BigInt` micro-units at `10^6` scale, anchored at `PEG_USD_MICRO = 314_159_000_000n`).
+   - Chains entries from a deterministic genesis hash via Web Crypto SHA-256 (`prevHash` + canonical sorted payload → `entryHash`).
+   - Provides live trial-balance check (`DR - CR === 0n`), non-destructive tamper simulation highlighting the exact broken sequence index, and export/re-import verification for `pistable-audit-ledger/4.0` JSON bundles.
+4. **Automated V4.0 Invariant Tests (`src/__tests__/v4-invariants.test.ts`)**:
+   - Executed by `npm test` and `.github/workflows/web-ci.yml` covering chained migrations, all 13 `Auditor Read-Only` handler guards, double-entry balance enforcement, SHA-256 hash-chain tamper pinpointing, and `pistable-audit-ledger/4.0` bundle verification.
 
 ## Commands
 
