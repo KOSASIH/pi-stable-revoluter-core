@@ -9,10 +9,12 @@ import { createInitialBridgeState } from '../lib/bridgeSim';
 export const STORAGE_KEY_V1 = 'pistable_web_v1';
 export const STORAGE_KEY_V2 = 'pistable_web_v2';
 export const STORAGE_KEY_V3 = 'pistable_web_v3';
+export const STORAGE_KEY_V4 = 'pistable_web_v4';
 export const STORAGE_KEY_BACKUP_V2 = 'pistable_web_backup_v2';
 export const STORAGE_KEY_BACKUP_V3 = 'pistable_web_backup_v3';
-export const STORAGE_KEY = 'pistable_web_v4';
-export const SCHEMA_VERSION = '4.0';
+export const STORAGE_KEY_BACKUP_V4 = 'pistable_web_backup_v4';
+export const STORAGE_KEY = 'pistable_web_v5';
+export const SCHEMA_VERSION = '5.0';
 
 export function createDefaultState(nowMs = Date.now()): ProtocolState {
   const isoNow = new Date(nowMs).toISOString();

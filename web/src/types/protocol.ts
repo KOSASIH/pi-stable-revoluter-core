@@ -11,6 +11,8 @@ export type ModuleId =
   | 'reserves'
   | 'por'
   | 'ledger'
+  | 'readiness'
+  | 'release'
   | 'rpc'
   | 'contracts'
   | 'governance';

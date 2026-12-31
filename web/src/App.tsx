@@ -7,6 +7,8 @@ import {
   Landmark,
   ShieldCheck,
   Scale,
+  ClipboardCheck,
+  FileCheck2,
   Radio,
   FileCode2,
   Vote,
@@ -31,6 +33,8 @@ import { StressMatrix } from './modules/StressMatrix';
 import { BridgeSimulator } from './modules/BridgeSimulator';
 import { ReserveProofVerifier } from './modules/ReserveProofVerifier';
 import { ReconciliationLedger } from './modules/ReconciliationLedger';
+import { ReadinessGate } from './modules/ReadinessGate';
+import { ReleaseBundleVerifier } from './modules/ReleaseBundleVerifier';
 import type { BridgeState } from './lib/bridgeSim';
 import {
   appendBalancedLedgerEntry,
@@ -194,6 +198,8 @@ export function App() {
     { id: 'reserves', label: t(locale, 'navReserves'), icon: Landmark },
     { id: 'por', label: t(locale, 'navPor'), icon: ShieldCheck },
     { id: 'ledger', label: t(locale, 'navLedger'), icon: Scale },
+    { id: 'readiness', label: t(locale, 'navReadiness'), icon: ClipboardCheck },
+    { id: 'release', label: t(locale, 'navRelease'), icon: FileCheck2 },
     { id: 'rpc', label: t(locale, 'navRpc'), icon: Radio },
     { id: 'contracts', label: t(locale, 'navContracts'), icon: FileCode2 },
     { id: 'governance', label: t(locale, 'navGovernance'), icon: Vote },
@@ -681,7 +687,7 @@ export function App() {
 
   const handleDownloadBackup = () => {
     if (!backupJson) return;
-    triggerJsonDownload('pistable-web-backup-v3.json', backupJson);
+    triggerJsonDownload('pistable-web-backup-v4.json', backupJson);
   };
 
   const handleNavigate = (mod: ModuleId) => {
@@ -940,10 +946,10 @@ export function App() {
             <div className="flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-ink">
-                  {t(locale, 'migratedV4Title')}
+                  {t(locale, 'migratedV5Title')}
                 </p>
                 <p className="text-ink-muted">
-                  {t(locale, 'migratedV4Body')}
+                  {t(locale, 'migratedV5Body')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -953,7 +959,7 @@ export function App() {
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-surface-subtle whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(locale, 'downloadBackupV3')}
+                  {t(locale, 'downloadBackupV4')}
                 </button>
                 <button
                   type="button"
@@ -1006,6 +1012,22 @@ export function App() {
               onPostEntry={handlePostLedgerEntry}
             />
           )}
+          {activeModule === 'readiness' && (
+            <ReadinessGate
+              state={effectiveState}
+              ledgerEntries={activeLedgerEntries}
+              rpcConfig={rpcConfig}
+              auditorReadOnly={auditorReadOnly}
+            />
+          )}
+          {activeModule === 'release' && (
+            <ReleaseBundleVerifier
+              state={effectiveState}
+              ledgerEntries={activeLedgerEntries}
+              rpcConfig={rpcConfig}
+              auditorReadOnly={auditorReadOnly}
+            />
+          )}
           {activeModule === 'rpc' && (
             <RpcInspector
               locale={locale}
@@ -1035,9 +1057,9 @@ export function App() {
 
         <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <span>PiStable Web Console V4.0 · KOSASIH/pi-stable-revoluter-core</span>
+            <span>PiStable Web Console V5.0 · KOSASIH/pi-stable-revoluter-core</span>
             <span className="font-mono">
-              Storage: pistable_web_v4 · Schema v{state.schemaVersion}
+              Storage: pistable_web_v5 · Schema v{state.schemaVersion}
             </span>
           </div>
         </footer>

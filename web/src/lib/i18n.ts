@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, bridge state, ledger entries, proposals, and settings stored under pistable_web_v4 (plus legacy backups).',
+      'This clears all custom reserves, simulations, bridge state, ledger entries, proposals, and settings stored under pistable_web_v5 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -155,6 +155,21 @@ const dictionary = {
     verifyLedgerBundle: 'Verify Ledger JSON',
     runLedgerTamperTest: 'Simulate Tamper (#2)',
     postManualEntry: 'Post Balanced Entry',
+    navReadiness: 'Readiness Gate',
+    navRelease: 'Release Bundle',
+    readinessTitle: 'Go-Live Readiness Gate',
+    readinessSubtitle:
+      'Deterministic 8-check release verification evaluated strictly non-mutating from live BigInt state, Merkle PoR, bridge conservation, ledger chain, ABI manifest, and secret hygiene.',
+    rerunReadiness: 'Re-run 8 Checks',
+    releaseTitle: 'Release Attestation Bundle Verifier',
+    releaseSubtitle:
+      'Export canonical pistable-release-bundle/5.0 JSON snapshots and verify uploaded or pasted release bundles offline via Web Crypto SHA-256.',
+    exportReleaseBundle: 'Export pistable-release-bundle/5.0',
+    verifyReleaseBundle: 'Verify Release Bundle',
+    migratedV5Title: 'Migrated to pistable_web_v5 (schemaVersion "5.0")',
+    migratedV5Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, and ledger entries were preserved. Backup stored under pistable_web_backup_v4.',
+    downloadBackupV4: 'Download V4 Backup',
   },
   id: {
     brand: 'PiStable',
@@ -260,7 +275,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, proposal, dan pengaturan di bawah pistable_web_v4 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, proposal, dan pengaturan di bawah pistable_web_v5 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -310,6 +325,21 @@ const dictionary = {
     verifyLedgerBundle: 'Verifikasi JSON Buku Besar',
     runLedgerTamperTest: 'Simulasi Manipulasi (#2)',
     postManualEntry: 'Catat Entri Seimbang',
+    navReadiness: 'Gerbang Kesiapan',
+    navRelease: 'Bundel Rilis',
+    readinessTitle: 'Gerbang Kesiapan Go-Live',
+    readinessSubtitle:
+      'Verifikasi rilis 8 pemeriksaan deterministik secara non-mutasi dari state BigInt aktif, Merkle PoR, konservasi bridge, rantai buku besar, manifes ABI, dan kebersihan rahasia.',
+    rerunReadiness: 'Ulangi 8 Pemeriksaan',
+    releaseTitle: 'Verifikator Bundel Atestasi Rilis',
+    releaseSubtitle:
+      'Ekspor snapshot JSON kanonik pistable-release-bundle/5.0 dan verifikasi berkas unggahan atau tempelan secara offline via Web Crypto SHA-256.',
+    exportReleaseBundle: 'Ekspor pistable-release-bundle/5.0',
+    verifyReleaseBundle: 'Verifikasi Bundel Rilis',
+    migratedV5Title: 'Dimigrasi ke pistable_web_v5 (schemaVersion "5.0")',
+    migratedV5Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, dan entri buku besar dipertahankan. Cadangan disimpan di pistable_web_backup_v4.',
+    downloadBackupV4: 'Unduh Cadangan V4',
   },
 } as const;
 
