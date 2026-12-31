@@ -1,4 +1,5 @@
 import type {
+  BenchmarkHistoryEntry,
   GovernanceProposal,
   PegHistoryPoint,
   PorSnapshotMeta,
@@ -15,11 +16,15 @@ import {
   STORAGE_KEY_BACKUP_V3,
   STORAGE_KEY_BACKUP_V4,
   STORAGE_KEY_BACKUP_V5,
+  STORAGE_KEY_BACKUP_V6,
+  STORAGE_KEY_BACKUP_V7,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
   STORAGE_KEY_V4,
   STORAGE_KEY_V5,
+  STORAGE_KEY_V6,
+  STORAGE_KEY_V7,
   createDefaultState,
 } from './defaults';
 import { createInitialBridgeState, type BridgeState } from '../lib/bridgeSim';
@@ -28,8 +33,19 @@ import {
   createDefaultPolicyRuleset,
   isValidPolicyRuleset,
 } from '../lib/policyEngine';
+import {
+  createDefaultDualValueScenario,
+  type DualValueScenario,
+} from '../lib/dualValue';
 
-export type LegacySchemaVersion = '1.0' | '2.0' | '3.0' | '4.0' | '5.0';
+export type LegacySchemaVersion =
+  | '1.0'
+  | '2.0'
+  | '3.0'
+  | '4.0'
+  | '5.0'
+  | '6.0'
+  | '7.0';
 
 function isIntString(value: unknown): value is string {
   return typeof value === 'string' && /^[+-]?\d+$/.test(value.trim());
@@ -147,6 +163,31 @@ function isSavedReadinessReportMeta(
   );
 }
 
+function isBenchmarkHistoryEntry(value: unknown): value is BenchmarkHistoryEntry {
+  if (!value || typeof value !== 'object') return false;
+  const b = value as Record<string, unknown>;
+  return (
+    typeof b.id === 'string' &&
+    typeof b.runAt === 'string' &&
+    typeof b.totalDurationMs === 'number' &&
+    Number.isFinite(b.totalDurationMs) &&
+    typeof b.suiteCount === 'number'
+  );
+}
+
+function isDualValueScenario(value: unknown): value is DualValueScenario {
+  if (!value || typeof value !== 'object') return false;
+  const d = value as Record<string, unknown>;
+  return (
+    isIntString(d.marketMpiUsdMicro) &&
+    isIntString(d.redemptionDemandSpiMicro) &&
+    typeof d.liquidReserveShareBps === 'number' &&
+    Number.isFinite(d.liquidReserveShareBps) &&
+    d.liquidReserveShareBps >= 0 &&
+    d.liquidReserveShareBps <= 10_000
+  );
+}
+
 function isLedgerLine(value: unknown): value is LedgerLine {
   if (!value || typeof value !== 'object') return false;
   const l = value as Record<string, unknown>;
@@ -202,7 +243,9 @@ function extractCandidate(raw: unknown): Record<string, unknown> | null {
       envelope.format === 'pistable-report/3.0' ||
       envelope.format === 'pistable-report/4.0' ||
       envelope.format === 'pistable-report/5.0' ||
-      envelope.format === 'pistable-report/6.0') &&
+      envelope.format === 'pistable-report/6.0' ||
+      envelope.format === 'pistable-report/7.0' ||
+      envelope.format === 'pistable-report/8.0') &&
     envelope.payload &&
     typeof envelope.payload === 'object'
   ) {
@@ -219,17 +262,18 @@ function detectLegacyVersion(
   if (schemaVersion === 3 || schemaVersion === '3.0') return '3.0';
   if (schemaVersion === 4 || schemaVersion === '4.0') return '4.0';
   if (schemaVersion === 5 || schemaVersion === '5.0') return '5.0';
+  if (schemaVersion === 6 || schemaVersion === '6.0') return '6.0';
+  if (schemaVersion === 7 || schemaVersion === '7.0') return '7.0';
   return null;
 }
 
 /**
  * Chained backward-compatible migration:
- * V1.0 / V2.0 / V3.0 / V4.0 / V5.0 -> V6.0 (schemaVersion: "6.0").
- * Preserves FX settings, EN/ID locale, reserves, proposals, stress history,
- * bridge lane balances, PoR snapshots, double-entry ledger entries,
- * saved V5.0 readiness reports, and policy ruleset without data loss.
+ * V1.0..V7.0 -> V8.0 (schemaVersion: "8.0").
+ * Preserves every prior setting, reserve, proposal, stress history, bridge lane,
+ * PoR snapshot, ledger entry, readiness report, policy ruleset, and benchmark history.
  */
-export function migrateLegacyToV6(raw: unknown): {
+export function migrateLegacyToV8(raw: unknown): {
   state: ProtocolState;
   fromVersion: LegacySchemaVersion;
 } | null {
@@ -324,6 +368,14 @@ export function migrateLegacyToV6(raw: unknown): {
       policy: isValidPolicyRuleset(candidate.policy)
         ? candidate.policy
         : createDefaultPolicyRuleset(),
+      benchmarkHistory:
+        Array.isArray(candidate.benchmarkHistory) &&
+        candidate.benchmarkHistory.every(isBenchmarkHistoryEntry)
+          ? candidate.benchmarkHistory
+          : [],
+      dualValue: isDualValueScenario(candidate.dualValue)
+        ? candidate.dualValue
+        : createDefaultDualValueScenario(),
       settings: migratedSettings,
     },
   };
@@ -342,7 +394,7 @@ export function validateProtocolState(raw: unknown): {
 
   const legacyVersion = detectLegacyVersion(candidate.schemaVersion);
   if (legacyVersion) {
-    const migrated = migrateLegacyToV6(raw);
+    const migrated = migrateLegacyToV8(raw);
     if (!migrated) {
       return {
         valid: false,
@@ -404,6 +456,15 @@ export function validateProtocolState(raw: unknown): {
   if (!isValidPolicyRuleset(candidate.policy)) {
     return { valid: false, state: null, error: 'Invalid policy ruleset.' };
   }
+  if (
+    !Array.isArray(candidate.benchmarkHistory) ||
+    !candidate.benchmarkHistory.every(isBenchmarkHistoryEntry)
+  ) {
+    return { valid: false, state: null, error: 'Invalid benchmarkHistory array.' };
+  }
+  if (!isDualValueScenario(candidate.dualValue)) {
+    return { valid: false, state: null, error: 'Invalid dualValue scenario.' };
+  }
   if (!isSettings(candidate.settings)) {
     return { valid: false, state: null, error: 'Invalid settings object.' };
   }
@@ -440,28 +501,30 @@ export function loadPersistedState(
   }
 
   try {
-    const rawV6 = target.getItem(STORAGE_KEY);
-    if (rawV6) {
-      const parsedV6: unknown = JSON.parse(rawV6);
-      const check = validateProtocolState(parsedV6);
+    const rawV8 = target.getItem(STORAGE_KEY);
+    if (rawV8) {
+      const parsedV8: unknown = JSON.parse(rawV8);
+      const check = validateProtocolState(parsedV8);
       if (check.valid && check.state) {
         return {
           state: check.state,
           warning: null,
           migratedFromVersion: null,
-          backupJson: target.getItem(STORAGE_KEY_BACKUP_V5),
+          backupJson: target.getItem(STORAGE_KEY_BACKUP_V7),
         };
       }
       return {
         state: createDefaultState(),
-        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V6.0 defaults.`,
+        warning: `Stored state under ${STORAGE_KEY} failed validation (${check.error}). Loaded clean V8.0 defaults.`,
         migratedFromVersion: null,
-        backupJson: target.getItem(STORAGE_KEY_BACKUP_V5),
+        backupJson: target.getItem(STORAGE_KEY_BACKUP_V7),
       };
     }
 
-    // Chained migration priority: v5 -> v4 -> v3 -> v2 -> v1
+    // Chained migration priority: v7 -> v6 -> v5 -> v4 -> v3 -> v2 -> v1
     const legacyKeys: string[] = [
+      STORAGE_KEY_V7,
+      STORAGE_KEY_V6,
       STORAGE_KEY_V5,
       STORAGE_KEY_V4,
       STORAGE_KEY_V3,
@@ -472,9 +535,9 @@ export function loadPersistedState(
       const rawLegacy = target.getItem(key);
       if (!rawLegacy) continue;
       const parsedLegacy: unknown = JSON.parse(rawLegacy);
-      const migrated = migrateLegacyToV6(parsedLegacy);
+      const migrated = migrateLegacyToV8(parsedLegacy);
       if (migrated) {
-        target.setItem(STORAGE_KEY_BACKUP_V5, rawLegacy);
+        target.setItem(STORAGE_KEY_BACKUP_V7, rawLegacy);
         target.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
         return {
           state: migrated.state,
@@ -494,7 +557,7 @@ export function loadPersistedState(
   } catch {
     return {
       state: createDefaultState(),
-      warning: 'Could not parse persisted browser state. Loaded clean V6.0 defaults.',
+      warning: 'Could not parse persisted browser state. Loaded clean V8.0 defaults.',
       migratedFromVersion: null,
       backupJson: null,
     };
@@ -523,11 +586,15 @@ export function resetPersistedState(
   if (target) {
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(STORAGE_KEY_V7);
+      target.removeItem(STORAGE_KEY_V6);
       target.removeItem(STORAGE_KEY_V5);
       target.removeItem(STORAGE_KEY_V4);
       target.removeItem(STORAGE_KEY_V3);
       target.removeItem(STORAGE_KEY_V2);
       target.removeItem(STORAGE_KEY_V1);
+      target.removeItem(STORAGE_KEY_BACKUP_V7);
+      target.removeItem(STORAGE_KEY_BACKUP_V6);
       target.removeItem(STORAGE_KEY_BACKUP_V5);
       target.removeItem(STORAGE_KEY_BACKUP_V4);
       target.removeItem(STORAGE_KEY_BACKUP_V3);

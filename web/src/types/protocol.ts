@@ -1,12 +1,14 @@
 import type { BridgeState } from '../lib/bridgeSim';
 import type { LedgerEntry } from '../lib/ledgerChain';
 import type { PolicyRuleset } from '../lib/policyEngine';
+import type { DualValueScenario } from '../lib/dualValue';
 
 export type Locale = 'en' | 'id';
 export type DisplayCurrency = 'USD' | 'IDR';
 export type ModuleId =
   | 'overview'
   | 'simulator'
+  | 'dual'
   | 'stress'
   | 'bridge'
   | 'reserves'
@@ -14,6 +16,8 @@ export type ModuleId =
   | 'ledger'
   | 'replay'
   | 'policy'
+  | 'schemas'
+  | 'benchmarks'
   | 'readiness'
   | 'release'
   | 'rpc'
@@ -107,6 +111,13 @@ export interface SavedReadinessReportMeta {
   ledgerHeadHash: string;
 }
 
+export interface BenchmarkHistoryEntry {
+  id: string;
+  runAt: string;
+  totalDurationMs: number;
+  suiteCount: number;
+}
+
 export interface ProtocolState {
   schemaVersion: string | number;
   updatedAt: string;
@@ -134,6 +145,10 @@ export interface ProtocolState {
   readinessReports: SavedReadinessReportMeta[];
   /** Declarative Policy-as-Code ruleset (pistable-policy/6.0) */
   policy: PolicyRuleset;
+  /** Saved V7.0+ Performance Benchmark history */
+  benchmarkHistory: BenchmarkHistoryEntry[];
+  /** V8.0 Dual-Value (sPI / mPI) simulation scenario */
+  dualValue: DualValueScenario;
   /** User-configurable locale, currency, and risk parameters */
   settings: SettingsState;
 }

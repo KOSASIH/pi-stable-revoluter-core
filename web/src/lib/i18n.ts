@@ -105,7 +105,7 @@ const dictionary = {
     close: 'Close',
     resetConfirmTitle: 'Reset Local Sandbox?',
     resetConfirmBody:
-      'This clears all custom reserves, simulations, bridge state, ledger entries, policies, readiness reports, proposals, and settings stored under pistable_web_v6 (plus legacy backups).',
+      'This clears all custom reserves, simulations, dual-value scenarios, bridge state, ledger entries, policies, benchmarks, readiness reports, proposals, and settings stored under pistable_web_v8 (plus legacy backups).',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
     navStress: 'Stress Matrix',
@@ -184,6 +184,26 @@ const dictionary = {
     migratedV6Body:
       'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, and readiness reports were preserved. Backup stored under pistable_web_backup_v5.',
     downloadBackupV5: 'Download V5 Backup',
+    navDual: 'Dual-Value sPI/mPI',
+    navSchemas: 'Schema Validator',
+    navBenchmarks: 'Benchmarks',
+    dualTitle: 'Dual-Value Isolation & Arbitrage Gap Simulator',
+    dualSubtitle:
+      'Strictly separates closed-loop sPI (PEG_USD_MICRO = 314,159,000,000) from open-market mPI with pure BigInt liquidity-gap and redemption-throttle controls.',
+    schemasTitle: 'Zero-Dependency JSON Schema Validator',
+    schemasSubtitle:
+      'Validate PiStable export bundles (formats 2.0–8.0) against Draft 2020-12 compatible schemas with exact RFC 6901 JSON Pointer error paths.',
+    benchmarksTitle: 'Automated Performance Benchmark Suite',
+    benchmarksSubtitle:
+      'Measure in-browser BigInt peg math, V8.0 dual-value liquidity-gap math, pistable-dual-value/8.0 schema validation, and SHA-256 ledger chain verification.',
+    migratedV8Title: 'Migrated to pistable_web_v8 (schemaVersion "8.0")',
+    migratedV8Body:
+      'FX rate, language, reserves, governance proposals, stress history, bridge lanes, PoR snapshots, ledger entries, readiness reports, policy, and benchmark history were preserved. Backup stored under pistable_web_backup_v7.',
+    downloadBackupV7: 'Download V7 Backup',
+    exportDualValueBundle: 'Export pistable-dual-value/8.0',
+    saveDualScenario: 'Save Dual-Value Scenario',
+    runBenchmarksBtn: 'Run Benchmark Suite',
+    exportBenchmarkReport: 'Export pistable-benchmark-report/7.0',
   },
   id: {
     brand: 'PiStable',
@@ -289,7 +309,7 @@ const dictionary = {
     close: 'Tutup',
     resetConfirmTitle: 'Reset Sandbox Lokal?',
     resetConfirmBody:
-      'Tindakan ini menghapus semua cadangan, simulasi, status bridge, entri buku besar, kebijakan, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v6 (serta cadangan lama).',
+      'Tindakan ini menghapus semua cadangan, simulasi, skenario dual-value, status bridge, entri buku besar, kebijakan, benchmark, laporan kesiapan, proposal, dan pengaturan di bawah pistable_web_v8 (serta cadangan lama).',
     cancel: 'Batal',
     confirmReset: 'Konfirmasi Reset',
     navStress: 'Matriks Stres',
@@ -368,6 +388,26 @@ const dictionary = {
     migratedV6Body:
       'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, dan laporan kesiapan dipertahankan. Cadangan disimpan di pistable_web_backup_v5.',
     downloadBackupV5: 'Unduh Cadangan V5',
+    navDual: 'Dual-Value sPI/mPI',
+    navSchemas: 'Validator Skema',
+    navBenchmarks: 'Benchmark',
+    dualTitle: 'Simulator Isolasi Dual-Value & Celah Arbitrase',
+    dualSubtitle:
+      'Memisahkan secara ketat sPI tertutup (PEG_USD_MICRO = 314,159,000,000) dari mPI pasar terbuka dengan perhitungan celah likuiditas BigInt dan throttle penebusan.',
+    schemasTitle: 'Validator Skema JSON Tanpa Dependensi',
+    schemasSubtitle:
+      'Validasi bundel ekspor PiStable (format 2.0–8.0) terhadap skema kompatibel Draft 2020-12 dengan jalur error RFC 6901 JSON Pointer.',
+    benchmarksTitle: 'Suite Benchmark Performa Otomatis',
+    benchmarksSubtitle:
+      'Ukur performa matematika peg BigInt, celah likuiditas dual-value V8.0, validasi skema pistable-dual-value/8.0, dan verifikasi rantai SHA-256.',
+    migratedV8Title: 'Dimigrasi ke pistable_web_v8 (schemaVersion "8.0")',
+    migratedV8Body:
+      'Kurs FX, bahasa, cadangan, proposal tata kelola, riwayat stres, jalur bridge, snapshot PoR, entri buku besar, laporan kesiapan, kebijakan, dan riwayat benchmark dipertahankan. Cadangan disimpan di pistable_web_backup_v7.',
+    downloadBackupV7: 'Unduh Cadangan V7',
+    exportDualValueBundle: 'Ekspor pistable-dual-value/8.0',
+    saveDualScenario: 'Simpan Skenario Dual-Value',
+    runBenchmarksBtn: 'Jalankan Benchmark',
+    exportBenchmarkReport: 'Ekspor pistable-benchmark-report/7.0',
   },
 } as const;
 

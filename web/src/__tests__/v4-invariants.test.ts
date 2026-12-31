@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_VERSION,
   STORAGE_KEY,
-  STORAGE_KEY_BACKUP_V5,
+  STORAGE_KEY_BACKUP_V7,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
   STORAGE_KEY_V3,
@@ -37,8 +37,8 @@ class MemoryStorage {
   }
 }
 
-describe('V4.0 -> V6.0 chained state migrations', () => {
-  it('migrates pistable_web_v3 into pistable_web_v6 and saves pistable_web_backup_v5', () => {
+describe('V4.0 -> V8.0 chained state migrations', () => {
+  it('migrates pistable_web_v3 into pistable_web_v8 and saves pistable_web_backup_v7', () => {
     const storage = new MemoryStorage();
     const base = createDefaultState(1_700_000_000_000);
     const v3Payload = {
@@ -61,11 +61,11 @@ describe('V4.0 -> V6.0 chained state migrations', () => {
     expect(loaded.warning).toBeNull();
     expect(loaded.migratedFromVersion).toBe('3.0');
     expect(loaded.state.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(loaded.state.schemaVersion).toBe('6.0');
+    expect(loaded.state.schemaVersion).toBe('8.0');
     expect(loaded.state.settings.locale).toBe('id');
     expect(loaded.state.settings.usdToIdrRate).toBe('16400');
     expect(loaded.state.porSnapshots).toHaveLength(1);
-    expect(storage.getItem(STORAGE_KEY_BACKUP_V5)).toBe(rawV3);
+    expect(storage.getItem(STORAGE_KEY_BACKUP_V7)).toBe(rawV3);
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe('V4.0 -> V6.0 chained state migrations', () => {
     );
     const res2 = loadPersistedState(s2);
     expect(res2.migratedFromVersion).toBe('2.0');
-    expect(res2.state.schemaVersion).toBe('6.0');
+    expect(res2.state.schemaVersion).toBe('8.0');
     expect(res2.state.settings.currency).toBe('IDR');
 
     const s1 = new MemoryStorage();
@@ -88,7 +88,7 @@ describe('V4.0 -> V6.0 chained state migrations', () => {
     );
     const res1 = loadPersistedState(s1);
     expect(res1.migratedFromVersion).toBe('1.0');
-    expect(res1.state.schemaVersion).toBe('6.0');
+    expect(res1.state.schemaVersion).toBe('8.0');
     expect(res1.state.settings.locale).toBe('id');
   });
 });

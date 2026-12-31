@@ -1,0 +1,406 @@
+export type SchemaFormatId =
+  | 'pistable-report/2.0'
+  | 'pistable-por-bundle/3.0'
+  | 'pistable-audit-ledger/4.0'
+  | 'pistable-release-bundle/5.0'
+  | 'pistable-policy/6.0'
+  | 'pistable-policy-report/6.0'
+  | 'pistable-benchmark-report/7.0'
+  | 'pistable-dual-value/8.0';
+
+export interface JsonSchemaNode {
+  $schema?: string;
+  $id?: string;
+  title?: string;
+  type?:
+    | 'object'
+    | 'array'
+    | 'string'
+    | 'number'
+    | 'integer'
+    | 'boolean'
+    | 'null';
+  const?: unknown;
+  enum?: readonly unknown[];
+  pattern?: string;
+  minLength?: number;
+  minimum?: number;
+  maximum?: number;
+  required?: readonly string[];
+  properties?: Record<string, JsonSchemaNode>;
+  additionalProperties?: boolean;
+  items?: JsonSchemaNode;
+}
+
+export interface SchemaValidationError {
+  path: string;
+  message: string;
+}
+
+export interface SchemaValidationResult {
+  valid: boolean;
+  format: string | null;
+  errors: SchemaValidationError[];
+}
+
+const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
+
+export const BUNDLE_SCHEMAS: Record<SchemaFormatId, JsonSchemaNode> = {
+  'pistable-report/2.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-report/2.0',
+    title: 'PiStable V2.0 Stress/Audit Report',
+    type: 'object',
+    required: ['format', 'aiDirectSigning', 'sha256', 'payload'],
+    properties: {
+      format: { type: 'string', const: 'pistable-report/2.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      sha256: { type: 'string', minLength: 8 },
+      payload: { type: 'object' },
+    },
+  },
+  'pistable-por-bundle/3.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-por-bundle/3.0',
+    title: 'PiStable V3.0 Proof-of-Reserve Merkle Bundle',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'coverageRatioBps',
+      'merkleRoot',
+      'leaves',
+      'payloadSha256',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-por-bundle/3.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      coverageRatioBps: { type: 'string', pattern: '^\\d+$' },
+      merkleRoot: { type: 'string', minLength: 8 },
+      leaves: { type: 'array', items: { type: 'object' } },
+      payloadSha256: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-audit-ledger/4.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-audit-ledger/4.0',
+    title: 'PiStable V4.0 Double-Entry Reconciliation Ledger Bundle',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'genesisHash',
+      'entryCount',
+      'totalDebitsMicro',
+      'totalCreditsMicro',
+      'trialBalanceDiffMicro',
+      'entries',
+      'payloadSha256',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-audit-ledger/4.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      genesisHash: { type: 'string', minLength: 8 },
+      entryCount: { type: 'integer', minimum: 0 },
+      totalDebitsMicro: { type: 'string', pattern: '^[+-]?\\d+$' },
+      totalCreditsMicro: { type: 'string', pattern: '^[+-]?\\d+$' },
+      trialBalanceDiffMicro: { type: 'string', const: '0' },
+      entries: { type: 'array', items: { type: 'object' } },
+      payloadSha256: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-release-bundle/5.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-release-bundle/5.0',
+    title: 'PiStable V5.0 Release Attestation Bundle',
+    type: 'object',
+    required: [
+      'format',
+      'schemaVersion',
+      'aiDirectSigning',
+      'pegUsdMicro',
+      'abiManifestSha256',
+      'porMerkleRoot',
+      'ledgerHeadHash',
+      'gateReport',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-release-bundle/5.0' },
+      schemaVersion: { type: 'string', const: '5.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      pegUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      abiManifestSha256: { type: 'string', minLength: 8 },
+      porMerkleRoot: { type: 'string', minLength: 8 },
+      ledgerHeadHash: { type: 'string', minLength: 8 },
+      gateReport: { type: 'object' },
+      bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-policy/6.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-policy/6.0',
+    title: 'PiStable V6.0 Declarative Policy Ruleset',
+    type: 'object',
+    required: [
+      'format',
+      'maxSingleAssetConcentrationBps',
+      'minCollateralRatioBps',
+      'maxBridgeOutflowPerLanePiMicro',
+      'minGovernanceQuorumBps',
+      'minTimelockSeconds',
+      'requireSandboxWhenSigningDisabled',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-policy/6.0' },
+      maxSingleAssetConcentrationBps: { type: 'integer', minimum: 1, maximum: 10000 },
+      minCollateralRatioBps: { type: 'string', pattern: '^\\d+$' },
+      maxBridgeOutflowPerLanePiMicro: { type: 'string', pattern: '^\\d+$' },
+      minGovernanceQuorumBps: { type: 'integer', minimum: 1, maximum: 10000 },
+      minTimelockSeconds: { type: 'integer', minimum: 0 },
+      requireSandboxWhenSigningDisabled: { type: 'boolean' },
+    },
+  },
+  'pistable-policy-report/6.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-policy-report/6.0',
+    title: 'PiStable V6.0 Policy Evaluation Report',
+    type: 'object',
+    required: ['format', 'aiDirectSigning', 'policy', 'evaluation', 'reportDigest'],
+    properties: {
+      format: { type: 'string', const: 'pistable-policy-report/6.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      policy: { type: 'object' },
+      evaluation: { type: 'object' },
+      reportDigest: { type: 'string', minLength: 8 },
+    },
+  },
+  'pistable-benchmark-report/7.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-benchmark-report/7.0',
+    title: 'PiStable V7.0 Performance Benchmark Report',
+    type: 'object',
+    required: ['format', 'aiDirectSigning', 'runAt', 'totalDurationMs', 'benchmarks'],
+    properties: {
+      format: { type: 'string', const: 'pistable-benchmark-report/7.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      runAt: { type: 'string', minLength: 10 },
+      totalDurationMs: { type: 'number', minimum: 0 },
+      benchmarks: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'label', 'iterations', 'durationMs', 'opsPerSec'],
+          properties: {
+            id: { type: 'string', minLength: 1 },
+            label: { type: 'string', minLength: 1 },
+            iterations: { type: 'integer', minimum: 1 },
+            durationMs: { type: 'number', minimum: 0 },
+            opsPerSec: { type: 'number', minimum: 0 },
+          },
+        },
+      },
+    },
+  },
+  'pistable-dual-value/8.0': {
+    $schema: DRAFT_2020_12,
+    $id: 'pistable-dual-value/8.0',
+    title: 'PiStable V8.0 Dual-Value Isolation & Arbitrage Gap Report',
+    type: 'object',
+    required: [
+      'format',
+      'aiDirectSigning',
+      'spiPegUsdMicro',
+      'spiPegIdrMicro',
+      'usdToIdrRate',
+      'circulatingSpiMicro',
+      'marketMpiUsdMicro',
+      'verifiedReserveUsdMicro',
+      'liquidReserveUsdMicro',
+      'redemptionDemandSpiMicro',
+      'liabilityUsdMicro',
+      'liquidityGapUsdMicro',
+      'liquidityGapIdrMicro',
+      'coverageRatioBps',
+      'throttleStatus',
+      'generatedAt',
+      'bundleDigest',
+    ],
+    properties: {
+      format: { type: 'string', const: 'pistable-dual-value/8.0' },
+      aiDirectSigning: { type: 'boolean', const: false },
+      spiPegUsdMicro: { type: 'string', const: '314159000000' },
+      spiPegIdrMicro: { type: 'string', pattern: '^\\d+$' },
+      usdToIdrRate: { type: 'string', pattern: '^\\d+$' },
+      circulatingSpiMicro: { type: 'string', pattern: '^\\d+$' },
+      marketMpiUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      verifiedReserveUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      liquidReserveUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      redemptionDemandSpiMicro: { type: 'string', pattern: '^\\d+$' },
+      liabilityUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      liquidityGapUsdMicro: { type: 'string', pattern: '^\\d+$' },
+      liquidityGapIdrMicro: { type: 'string', pattern: '^\\d+$' },
+      coverageRatioBps: { type: 'string', pattern: '^\\d+$' },
+      spreadMultipleMicro: { type: 'string', pattern: '^\\d+$' },
+      throttleStatus: { type: 'string', enum: ['OPEN', 'THROTTLED', 'RINGFENCED'] },
+      generatedAt: { type: 'string', minLength: 10 },
+      bundleDigest: { type: 'string', minLength: 8 },
+    },
+  },
+};
+
+export const SUPPORTED_SCHEMA_FORMATS = Object.keys(
+  BUNDLE_SCHEMAS,
+) as SchemaFormatId[];
+
+function escapePointer(token: string): string {
+  return token.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+function getJsonType(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+function validateNode(
+  value: unknown,
+  schema: JsonSchemaNode,
+  pointer: string,
+  errors: SchemaValidationError[],
+): void {
+  const path = pointer || '/';
+
+  if (schema.type) {
+    const actual = getJsonType(value);
+    if (schema.type === 'integer') {
+      if (typeof value !== 'number' || !Number.isInteger(value)) {
+        errors.push({ path, message: `Expected integer, received ${actual}.` });
+        return;
+      }
+    } else if (actual !== schema.type) {
+      errors.push({ path, message: `Expected ${schema.type}, received ${actual}.` });
+      return;
+    }
+  }
+
+  if ('const' in schema && value !== schema.const) {
+    errors.push({
+      path,
+      message: `Expected constant ${JSON.stringify(schema.const)}, received ${JSON.stringify(value)}.`,
+    });
+  }
+
+  if (schema.enum && !schema.enum.includes(value)) {
+    errors.push({
+      path,
+      message: `Value ${JSON.stringify(value)} is not in enum [${schema.enum.map((e) => JSON.stringify(e)).join(', ')}].`,
+    });
+  }
+
+  if (typeof value === 'string') {
+    if (typeof schema.minLength === 'number' && value.length < schema.minLength) {
+      errors.push({
+        path,
+        message: `String length ${value.length} is less than minLength ${schema.minLength}.`,
+      });
+    }
+    if (schema.pattern) {
+      const re = new RegExp(schema.pattern);
+      if (!re.test(value)) {
+        errors.push({
+          path,
+          message: `String "${value}" does not match pattern /${schema.pattern}/.`,
+        });
+      }
+    }
+  }
+
+  if (typeof value === 'number') {
+    if (typeof schema.minimum === 'number' && value < schema.minimum) {
+      errors.push({ path, message: `Value ${value} is below minimum ${schema.minimum}.` });
+    }
+    if (typeof schema.maximum === 'number' && value > schema.maximum) {
+      errors.push({ path, message: `Value ${value} exceeds maximum ${schema.maximum}.` });
+    }
+  }
+
+  if (schema.type === 'object' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    if (schema.required) {
+      for (const reqKey of schema.required) {
+        if (!(reqKey in obj) || obj[reqKey] === undefined) {
+          errors.push({
+            path: `${pointer}/${escapePointer(reqKey)}`,
+            message: `Missing required property "${reqKey}".`,
+          });
+        }
+      }
+    }
+    if (schema.properties) {
+      for (const [propKey, propSchema] of Object.entries(schema.properties)) {
+        if (propKey in obj && obj[propKey] !== undefined) {
+          validateNode(
+            obj[propKey],
+            propSchema,
+            `${pointer}/${escapePointer(propKey)}`,
+            errors,
+          );
+        }
+      }
+    }
+  }
+
+  if (schema.type === 'array' && Array.isArray(value) && schema.items) {
+    for (let i = 0; i < value.length; i += 1) {
+      validateNode(value[i], schema.items, `${pointer}/${i}`, errors);
+    }
+  }
+}
+
+/**
+ * Zero-dependency Draft 2020-12 compatible JSON Schema validator returning
+ * RFC 6901 JSON Pointer error paths across formats 2.0 through 8.0.
+ */
+export function validateBundleAgainstSchema(
+  raw: unknown,
+  explicitFormat?: SchemaFormatId,
+): SchemaValidationResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      valid: false,
+      format: explicitFormat ?? null,
+      errors: [{ path: '/', message: 'Root JSON value must be an object.' }],
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const detectedFormat =
+    explicitFormat ?? (typeof obj.format === 'string' ? obj.format : null);
+
+  if (!detectedFormat || !(detectedFormat in BUNDLE_SCHEMAS)) {
+    return {
+      valid: false,
+      format: detectedFormat,
+      errors: [
+        {
+          path: '/format',
+          message: `Unsupported or missing format "${String(detectedFormat)}".`,
+        },
+      ],
+    };
+  }
+
+  const schema = BUNDLE_SCHEMAS[detectedFormat as SchemaFormatId];
+  const errors: SchemaValidationError[] = [];
+  validateNode(raw, schema, '', errors);
+  return {
+    valid: errors.length === 0,
+    format: detectedFormat,
+    errors,
+  };
+}

@@ -13,7 +13,9 @@ export type MutatingActionType =
   | 'state_reset'
   | 'settings_update'
   | 'policy_update'
-  | 'readiness_save';
+  | 'readiness_save'
+  | 'dual_value_update'
+  | 'benchmark_save';
 
 export interface BlockedMutationEvent {
   id: string;
